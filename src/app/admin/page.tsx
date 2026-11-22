@@ -28,7 +28,6 @@ export default async function AdminPage() {
           id: true,
           name: true,
           email: true,
-          phone: true,
           matricule: true,
           subscriptionEnd: true,
         },

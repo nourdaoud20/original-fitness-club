@@ -3,109 +3,70 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 
-function addMonths(baseDate: Date, months: number): Date {
-  const result = new Date(baseDate);
-  result.setMonth(result.getMonth() + months);
-  return result;
-}
-
-// Créer un nouvel adhérent après paiement à la caisse
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   try {
     const session = await getSession();
     if (!session || (session.role !== "ADMIN" && session.role !== "RECEPTIONIST")) {
-      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+      return NextResponse.json({ error: "Accès non autorisé." }, { status: 403 });
     }
 
-    const { name, email, phone, matricule, password, durationMonths, amountPaid } = await req.json();
+    const body = await request.json();
+    const { name, email, matricule, password, durationMonths, amountPaid } = body;
 
     if (!name || !email || !matricule || !password) {
       return NextResponse.json(
-        { error: "Nom, email, matricule et mot de passe requis" },
+        { error: "Nom, email, matricule et mot de passe sont obligatoires." },
         { status: 400 }
       );
     }
 
     const existing = await prisma.user.findFirst({
-      where: { OR: [{ email }, { matricule }] },
+      where: {
+        OR: [{ email: email.trim().toLowerCase() }, { matricule: matricule.trim() }],
+      },
     });
+
     if (existing) {
       return NextResponse.json(
-        { error: "Cet email ou ce matricule existe déjà dans la base" },
-        { status: 409 }
+        { error: "Cet email ou ce matricule est déjà utilisé par un autre compte." },
+        { status: 400 }
       );
     }
 
     const months = Number(durationMonths) || 1;
-    const now = new Date();
-    const subscriptionEnd = addMonths(now, months);
+    const subscriptionEnd = new Date();
+    subscriptionEnd.setMonth(subscriptionEnd.getMonth() + months);
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const member = await prisma.user.create({
       data: {
-        name,
-        email,
-        phone: phone || null,
-        matricule,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        matricule: matricule.trim(),
         password: hashedPassword,
         role: "MEMBER",
         subscriptionEnd,
         transactions: {
           create: {
-            planName: `${months} mois`,
             amount: Number(amountPaid) || 0,
-            durationMonths: months,
-            processedBy: `${session.role} #${session.userId}`,
           },
         },
       },
-    });
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        matricule: true,
+        subscriptionEnd: true,
+      },
+    }); 
 
     return NextResponse.json({ member }, { status: 201 });
-  } catch (error) {
-    console.error("Erreur création adhérent:", error);
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
-}
-
-// Renouveler l'abonnement d'un adhérent existant (+1, +3, +12 mois)
-export async function PUT(req: Request) {
-  try {
-    const session = await getSession();
-    if (!session || (session.role !== "ADMIN" && session.role !== "RECEPTIONIST")) {
-      return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
-    }
-
-    const { memberId, durationMonths, amountPaid } = await req.json();
-    const member = await prisma.user.findUnique({ where: { id: Number(memberId) } });
-    if (!member) {
-      return NextResponse.json({ error: "Adhérent introuvable" }, { status: 404 });
-    }
-
-    const months = Number(durationMonths) || 1;
-    const now = new Date();
-    const baseDate =
-      member.subscriptionEnd && member.subscriptionEnd > now ? member.subscriptionEnd : now;
-    const newEnd = addMonths(baseDate, months);
-
-    const updated = await prisma.user.update({
-      where: { id: member.id },
-      data: {
-        subscriptionEnd: newEnd,
-        transactions: {
-          create: {
-            planName: `Renouvellement ${months} mois`,
-            amount: Number(amountPaid) || 0,
-            durationMonths: months,
-            processedBy: `${session.role} #${session.userId}`,
-          },
-        },
-      },
-    });
-
-    return NextResponse.json({ member: updated });
-  } catch (error) {
-    console.error("Erreur renouvellement:", error);
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Erreur POST /api/admin/members :", error);
+    const message =
+      error instanceof Error ? error.message : "Erreur serveur lors de la création de l'adhérent.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

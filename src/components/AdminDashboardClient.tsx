@@ -17,7 +17,6 @@ type MemberItem = {
   id: number;
   name: string;
   email: string;
-  phone: string | null;
   matricule: string | null;
   subscriptionEnd: string | null;
 };
