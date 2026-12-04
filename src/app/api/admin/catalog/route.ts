@@ -41,7 +41,8 @@ export async function POST(req: Request) {
   }
 
   if (body.type === "ALERT") {
-    await prisma.alert.updateMany({ data: { isActive: false } });
+    // Remplace l'ancienne bannière générale sans toucher aux alertes d'annulation automatiques
+    await prisma.alert.updateMany({ where: { sessionId: null }, data: { isActive: false } });
     const item = await prisma.alert.create({
       data: { message: body.message, isActive: true },
     });
@@ -66,6 +67,33 @@ export async function PUT(req: Request) {
     return NextResponse.json({ updated });
   }
 
+  // Modification d'une formule tarifaire (nom, prix, description, badge "Populaire")
+  // Les paiements déjà encaissés ne changent pas : leur montant est enregistré dans la transaction.
+  if (body.type === "PRICING") {
+    const id = Number(body.id);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const price = typeof body.price === "string" ? body.price.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+
+    if (!id || !name || !price || !description) {
+      return NextResponse.json(
+        { error: "Formule, prix et description sont obligatoires." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.pricingPlan.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Formule introuvable." }, { status: 404 });
+    }
+
+    const updated = await prisma.pricingPlan.update({
+      where: { id },
+      data: { name, price, description, popular: Boolean(body.popular) },
+    });
+    return NextResponse.json({ updated });
+  }
+
   return NextResponse.json({ error: "Type invalide" }, { status: 400 });
 }
 
@@ -86,6 +114,21 @@ export async function DELETE(req: Request) {
 
   if (type === "HOURS") {
     await prisma.openingHour.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  }
+
+  // Suppression d'une discipline (le bouton existait mais la route renvoyait 400)
+  if (type === "ACTIVITY") {
+    await prisma.activity.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  }
+
+  // Retrait de la bannière générale de l'admin (les alertes d'annulation automatiques ne sont pas touchées)
+  if (type === "ALERT") {
+    await prisma.alert.updateMany({
+      where: { isActive: true, sessionId: null },
+      data: { isActive: false },
+    });
     return NextResponse.json({ ok: true });
   }
 

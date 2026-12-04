@@ -30,6 +30,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
     const user = await res.json();
 
+    // Mot de passe temporaire (réinitialisé par l'admin / la réception) → changement obligatoire
+    if (user.mustChangePassword) {
+      router.push("/changer-mot-de-passe");
+      router.refresh();
+      return;
+    }
+
     // Redirection intelligente selon le rôle (TP2 + Cahier des Charges)
     if (user.role === "ADMIN") router.push("/admin");
     else if (user.role === "COACH") router.push("/coach");

@@ -1,0 +1,394 @@
+{
+  "source": "demo",
+  "genere_le": "2026-12-03T17:42:34+01:00",
+  "modele": {
+    "nom": "Régression logistique",
+    "date_entrainement": "2026-12-03",
+    "seuil": 0.5,
+    "scores": {
+      "Accuracy": 0.801,
+      "Précision": 0.795,
+      "Rappel": 0.679,
+      "F1": 0.733,
+      "AUC": 0.865
+    }
+  },
+  "facteurs": [
+    {
+      "feature": "seances_par_semaine",
+      "libelle": "Séances par semaine",
+      "poids": 0.876
+    },
+    {
+      "feature": "jours_sans_presence_fin",
+      "libelle": "Jours sans venir avant la fin",
+      "poids": -0.725
+    },
+    {
+      "feature": "taux_file_attente",
+      "libelle": "Cours trouvé complet (liste d'attente)",
+      "poids": -0.541
+    },
+    {
+      "feature": "nb_blocages_fair_play",
+      "libelle": "Blocages Fair-Play",
+      "poids": -0.428
+    },
+    {
+      "feature": "taux_presence",
+      "libelle": "Taux de présence",
+      "poids": 0.422
+    },
+    {
+      "feature": "nb_renouvellements",
+      "libelle": "Renouvellements déjà faits",
+      "poids": 0.331
+    },
+    {
+      "feature": "a_fait_bilan",
+      "libelle": "Bilan d'orientation fait",
+      "poids": 0.295
+    },
+    {
+      "feature": "fin_ramadan_ou_ete",
+      "libelle": "Fin d'abonnement en Ramadan / été",
+      "poids": -0.232
+    },
+    {
+      "feature": "formule_Annuel",
+      "libelle": "Formule annuelle",
+      "poids": 0.114
+    },
+    {
+      "feature": "formule_Mensuel",
+      "libelle": "Formule mensuelle",
+      "poids": -0.103
+    },
+    {
+      "feature": "nb_presences",
+      "libelle": "Nombre de présences",
+      "poids": -0.102
+    },
+    {
+      "feature": "formule_Semestriel",
+      "libelle": "Formule semestrielle",
+      "poids": 0.036
+    },
+    {
+      "feature": "montant_total_paye",
+      "libelle": "Montant total payé",
+      "poids": 0.029
+    },
+    {
+      "feature": "formule_Trimestriel",
+      "libelle": "Formule trimestrielle",
+      "poids": 0.021
+    }
+  ],
+  "adherents": [
+    {
+      "matricule": "OFC-2026-107",
+      "nom": "Nesrine Ayari",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-11",
+      "risque_depart": 0.997,
+      "niveau": "eleve",
+      "raisons": [
+        "Aucune séance depuis 91 jours",
+        "Seulement 0,1 séance(s) par semaine",
+        "Taux de présence faible (50%)"
+      ],
+      "action": "Appeler pour prendre des nouvelles et l'inviter à un cours"
+    },
+    {
+      "matricule": "OFC-2026-103",
+      "nom": "Mariem Jlassi",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-31",
+      "risque_depart": 0.992,
+      "niveau": "eleve",
+      "raisons": [
+        "Aucune séance depuis 90 jours",
+        "Seulement 0,2 séance(s) par semaine",
+        "N'a jamais fait de bilan d'orientation"
+      ],
+      "action": "Appeler pour prendre des nouvelles et l'inviter à un cours"
+    },
+    {
+      "matricule": "OFC-2024-105",
+      "nom": "Ines Haddad",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-27",
+      "risque_depart": 0.91,
+      "niveau": "eleve",
+      "raisons": [
+        "Seulement 0,2 séance(s) par semaine",
+        "Aucune séance depuis 31 jours",
+        "Taux de présence faible (50%)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2023-104",
+      "nom": "Khalil Mansour",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-21",
+      "risque_depart": 0.909,
+      "niveau": "eleve",
+      "raisons": [
+        "Aucune séance depuis 31 jours",
+        "Seulement 0,7 séance(s) par semaine",
+        "Taux de présence faible (38%)"
+      ],
+      "action": "Appeler pour prendre des nouvelles et l'inviter à un cours"
+    },
+    {
+      "matricule": "OFC-2025-102",
+      "nom": "Youssef Gharbi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-24",
+      "risque_depart": 0.78,
+      "niveau": "eleve",
+      "raisons": [
+        "Seulement 0,7 séance(s) par semaine",
+        "Cours souvent complet (20% des réservations en liste d'attente)",
+        "Taux de présence faible (60%)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2024-101",
+      "nom": "Sarra Trabelsi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-23",
+      "risque_depart": 0.778,
+      "niveau": "eleve",
+      "raisons": [
+        "Seulement 0,7 séance(s) par semaine",
+        "Aucune séance depuis 19 jours",
+        "Taux de présence faible (60%)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2023-108",
+      "nom": "Hamza Bouazizi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-06",
+      "risque_depart": 0.769,
+      "niveau": "eleve",
+      "raisons": [
+        "Cours souvent complet (17% des réservations en liste d'attente)",
+        "Seulement 1,1 séance(s) par semaine",
+        "Aucune séance depuis 15 jours"
+      ],
+      "action": "Proposer un créneau moins chargé (18h–19h)"
+    },
+    {
+      "matricule": "OFC-2025-106",
+      "nom": "Omar Ferchichi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-29",
+      "risque_depart": 0.709,
+      "niveau": "eleve",
+      "raisons": [
+        "Seulement 0,5 séance(s) par semaine",
+        "Taux de présence faible (50%)",
+        "Abonnement qui se termine en période creuse (Ramadan / été)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2023-100",
+      "nom": "Amine Ben Salah",
+      "formule": "Mensuel",
+      "fin_abonnement": "2027-01-01",
+      "risque_depart": 0.691,
+      "niveau": "eleve",
+      "raisons": [
+        "Aucune séance depuis 30 jours",
+        "Nouvel adhérent (1re période)",
+        "Cours souvent complet (10% des réservations en liste d'attente)"
+      ],
+      "action": "Appeler pour prendre des nouvelles et l'inviter à un cours"
+    },
+    {
+      "matricule": "OFC-2024-109",
+      "nom": "Rania Chaabane",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-13",
+      "risque_depart": 0.599,
+      "niveau": "moyen",
+      "raisons": [
+        "Taux de présence faible (50%)",
+        "Seulement 1,2 séance(s) par semaine",
+        "Abonnement qui se termine en période creuse (Ramadan / été)"
+      ],
+      "action": "Rappeler l'importance d'annuler à temps et proposer un créneau adapté"
+    },
+    {
+      "matricule": "OFC-2025-114",
+      "nom": "Aziz Hammami",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-19",
+      "risque_depart": 0.566,
+      "niveau": "moyen",
+      "raisons": [
+        "Cours souvent complet (14% des réservations en liste d'attente)",
+        "Abonnement qui se termine en période creuse (Ramadan / été)",
+        "N'a jamais fait de bilan d'orientation"
+      ],
+      "action": "Proposer un créneau moins chargé (18h–19h)"
+    },
+    {
+      "matricule": "OFC-2024-113",
+      "nom": "Emna Zouari",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-05",
+      "risque_depart": 0.467,
+      "niveau": "moyen",
+      "raisons": [
+        "Cours souvent complet (25% des réservations en liste d'attente)",
+        "1 blocage(s) Fair-Play sur la période",
+        "Nouvel adhérent (1re période)"
+      ],
+      "action": "Proposer un créneau moins chargé (18h–19h)"
+    },
+    {
+      "matricule": "OFC-2023-112",
+      "nom": "Fares Belhadj",
+      "formule": "Semestriel",
+      "fin_abonnement": "2026-12-31",
+      "risque_depart": 0.462,
+      "niveau": "moyen",
+      "raisons": [
+        "Seulement 0,5 séance(s) par semaine",
+        "Abonnement qui se termine en période creuse (Ramadan / été)",
+        "Nouvel adhérent (1re période)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2026-111",
+      "nom": "Yasmine Toumi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-30",
+      "risque_depart": 0.456,
+      "niveau": "moyen",
+      "raisons": [
+        "Seulement 0,5 séance(s) par semaine",
+        "N'a jamais fait de bilan d'orientation",
+        "Formule mensuelle (engagement court)"
+      ],
+      "action": "Proposer un programme simple de 2 séances par semaine"
+    },
+    {
+      "matricule": "OFC-2026-115",
+      "nom": "Salma Karray",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-28",
+      "risque_depart": 0.412,
+      "niveau": "moyen",
+      "raisons": [
+        "Cours souvent complet (24% des réservations en liste d'attente)",
+        "N'a jamais fait de bilan d'orientation",
+        "1 blocage(s) Fair-Play sur la période"
+      ],
+      "action": "Proposer un créneau moins chargé (18h–19h)"
+    },
+    {
+      "matricule": "OFC-2025-110",
+      "nom": "Skander Mejri",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-13",
+      "risque_depart": 0.411,
+      "niveau": "moyen",
+      "raisons": [
+        "Abonnement qui se termine en période creuse (Ramadan / été)",
+        "1 blocage(s) Fair-Play sur la période",
+        "Nouvel adhérent (1re période)"
+      ],
+      "action": "Proposer une offre de reprise après Ramadan / l'été"
+    },
+    {
+      "matricule": "OFC-2025-122",
+      "nom": "Rayen Mzoughi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-14",
+      "risque_depart": 0.394,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2025-118",
+      "nom": "Walid Kchaou",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-08",
+      "risque_depart": 0.359,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2023-120",
+      "nom": "Bilel Jebali",
+      "formule": "Annuel",
+      "fin_abonnement": "2026-12-28",
+      "risque_depart": 0.292,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2024-121",
+      "nom": "Olfa Ben Ammar",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-13",
+      "risque_depart": 0.249,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2023-116",
+      "nom": "Mehdi Dridi",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-08",
+      "risque_depart": 0.194,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2026-123",
+      "nom": "Hiba Gharsalli",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-13",
+      "risque_depart": 0.115,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2024-117",
+      "nom": "Chaima Sassi",
+      "formule": "Mensuel",
+      "fin_abonnement": "2026-12-28",
+      "risque_depart": 0.1,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    },
+    {
+      "matricule": "OFC-2026-119",
+      "nom": "Asma Riahi",
+      "formule": "Trimestriel",
+      "fin_abonnement": "2026-12-18",
+      "risque_depart": 0.043,
+      "niveau": "faible",
+      "raisons": [],
+      "action": "Aucune action : adhérent fidèle"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import AuthForm from "@/components/AuthForm";
 import Logo from "@/components/Logo";
+import ForgotPasswordHint from "@/components/ForgotPasswordHint";
+export const metadata = { title: "Connexion" };
 
 export default function LoginPage() {
   return (
@@ -12,6 +14,8 @@ export default function LoginPage() {
         </div>
 
         <AuthForm mode="login" />
+
+        <ForgotPasswordHint />
 
         <div className="flex justify-between text-xs text-neutral-400">
           <Link href="/" className="hover:text-white">← Retour à l&apos;accueil</Link>

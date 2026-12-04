@@ -38,5 +38,7 @@ export async function POST(req: Request) {
 
   return NextResponse.json({
     id: user.id, name: user.name, email: user.email, role: user.role,
+    // true après une réinitialisation par l'admin / la réception → changement obligatoire
+    mustChangePassword: user.mustChangePassword,
   });
 }

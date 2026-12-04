@@ -1,0 +1,7 @@
+# Bibliothèques Python du module ML (installer avec : python -m pip install -r ml/requirements.txt)
+pandas
+numpy
+scikit-learn
+scipy
+matplotlib
+flask

@@ -2,29 +2,35 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import Logo from "@/components/Logo";
+import { getRealTimeSessionStatus } from "@/lib/schedule";
+import AutoRefresh from "@/components/AutoRefresh";
+import { groupByDay } from "@/lib/planning";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const session = await getSession();
+  const now = new Date();
 
-  // Requêtes réelles vers SQLite (dev.db)
-  const [activities, pricingPlans, sessions, activeAlert, coachesCount, openingHours] =
+  const [activities, pricingPlans, rawSessions, coachesCount, openingHours] =
     await Promise.all([
       prisma.activity.findMany({ orderBy: { id: "asc" } }),
       prisma.pricingPlan.findMany({ orderBy: { id: "asc" } }),
       prisma.session.findMany({
-        where: { status: "SCHEDULED" },
         orderBy: { startTime: "asc" },
-        include: {
-          coach: { select: { name: true } },
-          reservations: { where: { status: "CONFIRMED" } },
-        },
+        include: { coach: { select: { name: true } } },
       }),
-      prisma.alert.findFirst({ where: { isActive: true }, orderBy: { updatedAt: "desc" } }),
       prisma.user.count({ where: { role: "COACH" } }),
       prisma.openingHour.findMany({ orderBy: { order: "asc" } }),
     ]);
+
+  // Vitrine publique : planning hebdomadaire habituel du club.
+  // Les annulations ponctuelles et les jauges sont des infos internes (espace adhérent),
+  // donc on ne passe ni le statut ni la semaine annulée : aucun cours n'apparaît "annulé" ici.
+  const sessionsWithSchedule = rawSessions.map((s) => ({
+    ...s,
+    sched: getRealTimeSessionStatus(s.dayOfWeek, s.startTime, s.endTime, now),
+  }));
 
   const dashboardHref =
     session?.role === "ADMIN"
@@ -36,179 +42,418 @@ export default async function HomePage() {
       : "/dashboard";
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white">
-      {/* Bannière d'alerte réelle depuis la table Alert */}
-      {activeAlert && (
-        <div className="bg-[#D4AF37] px-4 py-2 text-center text-xs font-bold text-black">
-          ⚠️ {activeAlert.message}
-        </div>
-      )}
+    <div className="min-h-screen bg-[#0a0a0a] text-white selection:bg-amber-400 selection:text-black">
+      {/* Le badge "EN COURS" du planning suit l'heure réelle */}
+      <AutoRefresh intervalMs={60_000} />
 
-      {/* Header Navigation */}
-      <header className="sticky top-0 z-50 border-b border-neutral-800 bg-[#121212]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Logo size="md" />
+      {/* ================================================================= */}
+      {/* NAVBAR STICKY MODERNE                                             */}
+      {/* ================================================================= */}
+      <header className="sticky top-0 z-50 border-b border-zinc-800/80 bg-[#0a0a0a]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+          <div className="shrink-0">
+            <Logo size="md" />
+          </div>
+
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-zinc-300">
+            <a href="#disciplines" className="hover:text-amber-400 transition">
+              Disciplines
+            </a>
+            <a href="#planning" className="hover:text-amber-400 transition">
+              Planning
+            </a>
+            <a href="#tarifs" className="hover:text-amber-400 transition">
+              Tarifs
+            </a>
+            <a href="#contact" className="hover:text-amber-400 transition">
+              Contact
+            </a>
+          </nav>
+
           <div className="flex items-center gap-3">
+            <a
+              href="tel:+21620328516"
+              className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
+            >
+              <span>📞 20 328 516</span>
+            </a>
+
             {session ? (
               <Link
                 href={dashboardHref}
-                className="rounded-lg bg-[#D4AF37] px-4 py-2 text-sm font-bold text-black hover:bg-[#e5c158]"
+                className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-black shadow-lg shadow-amber-400/20 hover:bg-amber-300 transition"
               >
-                Mon Espace
+                Mon Espace →
               </Link>
             ) : (
-              <>
-                <a
-                  href="#tarifs"
-                  className="rounded-lg px-4 py-2 text-sm font-semibold text-neutral-300 hover:text-white"
-                >
-                  Nos Tarifs
-                </a>
-                <Link
-                  href="/login"
-                  className="rounded-lg bg-[#D4AF37] px-4 py-2 text-sm font-bold text-black hover:bg-[#e5c158]"
-                >
-                  Espace Membre
-                </Link>
-              </>
+              <Link
+                href="/login"
+                className="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-extrabold text-black shadow-lg shadow-amber-400/20 hover:bg-amber-300 transition"
+              >
+                Se connecter
+              </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-20 px-6 py-14">
-        {/* Hero & Infos Pratiques */}
-        <section className="grid gap-10 lg:grid-cols-2 lg:items-center">
-          <div className="space-y-6">
-            <span className="inline-block rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-[#D4AF37]">
-              Complexe Sportif · Dar-Chaabane
-            </span>
-            <h1 className="text-4xl font-black leading-tight sm:text-5xl">
-              Fit Yourself and Love <span className="text-[#D4AF37]">Your Body.</span>
-            </h1>
-            <p className="text-neutral-400">
-              Plateau musculation &amp; cardio et cours collectifs à jauge limitée encadrés par{" "}
-              <span className="font-semibold text-white">{coachesCount} coach(s)</span> certifiés.
-            </p>
-            <div className="flex flex-wrap gap-4 pt-2">
-              <Link
-                href={session ? dashboardHref : "/login"}
-                className="rounded-lg bg-[#D4AF37] px-6 py-3 font-bold text-black hover:bg-[#e5c158]"
-              >
-                {session ? "Accéder à mon tableau de bord" : "Accéder à mon espace"}
-              </Link>
-              <a
-                href="#planning"
-                className="rounded-lg border border-neutral-700 px-6 py-3 font-semibold hover:border-[#D4AF37]"
-              >
-                Voir le planning ({sessions.length})
-              </a>
-            </div>
-          </div>
+      <main className="mx-auto max-w-6xl space-y-24 px-6 py-14">
+        {/* ================================================================= */}
+        {/* HERO SECTION HAUTE ÉNERGIE (NOIR / BLANC / JAUNE OR)              */}
+        {/* ================================================================= */}
+        <section className="relative overflow-hidden rounded-3xl border border-zinc-800/90 bg-gradient-to-br from-zinc-900/90 via-[#0d0d0d] to-black p-8 sm:p-12 shadow-2xl">
+          <div className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-amber-400/15 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl" />
 
-          {/* Localisation & Horaires du Club (Dynamiques depuis OpeningHour) */}
-          <div className="space-y-4 rounded-2xl border border-neutral-800 bg-[#1A1A1A] p-6">
-            <div className="rounded-xl border border-neutral-800 bg-[#121212] p-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Localisation</p>
-              <p className="mt-1 font-medium">24 Avenue de la paix, Dar-Chaabane, Tunisia</p>
-            </div>
-            <div className="rounded-xl border border-neutral-800 bg-[#121212] p-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">
-                Horaires d&apos;ouverture
+          <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center">
+            <div className="space-y-6 lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-amber-400">
+                <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+                Club Mixte · Dar-Chaabane El Fehri, Nabeul
+              </div>
+
+              <h1 className="text-4xl font-black uppercase tracking-tight leading-[1.08] sm:text-6xl">
+                Fit Yourself and{" "}
+                <span className="text-amber-400">Love Your Body.</span>
+              </h1>
+
+              <p className="max-w-xl text-base text-zinc-300 leading-relaxed">
+                Plateau musculation &amp; cardio haute performance et cours collectifs à jauge
+                limitée encadrés par{" "}
+                <span className="font-bold text-white">{coachesCount} coachs certifiés</span>.
+                Réservez vos séances et accédez à la salle avec votre Pass QR personnel.
               </p>
-              {openingHours.length === 0 ? (
-                <p className="mt-2 text-sm text-neutral-400">Horaires en cours de mise à jour.</p>
-              ) : (
-                <ul className="mt-2 space-y-1 text-sm text-neutral-300">
-                  {openingHours.map((item) => (
-                    <li key={item.id}>
-                      {item.days} : <span className="font-semibold text-white">{item.hours}</span>
+
+              {/* Boutons d'action principaux */}
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link
+                  href={session ? dashboardHref : "/login"}
+                  className="rounded-xl bg-amber-400 px-7 py-3.5 text-sm font-extrabold uppercase tracking-wide text-black shadow-lg shadow-amber-400/20 hover:bg-amber-300 transition"
+                >
+                  {session ? "Ouvrir mon espace" : "Se connecter"}
+                </Link>
+                <a
+                  href="#planning"
+                  className="rounded-xl border border-zinc-700 bg-zinc-900/80 px-6 py-3.5 text-sm font-bold text-white hover:border-amber-400 hover:text-amber-400 transition"
+                >
+                  Voir le planning ({sessionsWithSchedule.length})
+                </a>
+              </div>
+
+              {/* Bandeau Stats Club */}
+              <div className="grid grid-cols-3 gap-4 border-t border-zinc-800/80 pt-6 max-w-lg">
+                <div>
+                  <p className="text-2xl font-black text-amber-400">{coachesCount}</p>
+                  <p className="text-xs text-zinc-400">Coachs Certifiés</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-white">{sessionsWithSchedule.length}</p>
+                  <p className="text-xs text-zinc-400">Cours / Semaine</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-black text-amber-400">6h–00h</p>
+                  <p className="text-xs text-zinc-400">Lun – Ven</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Carte Horaires & Adresse */}
+            <div className="space-y-4 lg:col-span-5">
+              {/* Horaires dynamiques */}
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-6">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                  Horaires d&apos;Ouverture
+                </p>
+                {openingHours.length === 0 ? (
+                  <ul className="mt-4 space-y-2 text-sm text-zinc-300">
+                    <li className="flex justify-between">
+                      <span>Lundi – Vendredi</span>
+                      <span className="font-bold text-white">06h00 – 00h00</span>
                     </li>
-                  ))}
-                </ul>
-              )}
+                    <li className="flex justify-between">
+                      <span>Samedi</span>
+                      <span className="font-bold text-white">08h00 – 19h00</span>
+                    </li>
+                    <li className="flex justify-between">
+                      <span>Dimanche</span>
+                      <span className="font-bold text-white">08h00 – 14h00</span>
+                    </li>
+                  </ul>
+                ) : (
+                  <ul className="mt-4 space-y-2 text-sm text-zinc-300">
+                    {openingHours.map((item) => (
+                      <li key={item.id} className="flex justify-between gap-2">
+                        <span>{item.days}</span>
+                        <span className="font-bold text-white">{item.hours}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Adresse & Téléphone */}
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-6">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                  Adresse &amp; Accueil
+                </p>
+                <p className="mt-2 text-sm font-semibold text-white">
+                  24 Avenue de la Paix, Dar-Chaabane El Fehri, Nabeul 8011
+                </p>
+                <a
+                  href="tel:+21620328516"
+                  className="mt-2 inline-block text-sm font-extrabold text-amber-400 hover:underline"
+                >
+                  📞 +216 20 328 516
+                </a>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Catalogue des Activités (Table Activity) */}
-        <section className="space-y-6">
-          <h2 className="text-2xl font-bold">Nos Disciplines</h2>
+        {/* ================================================================= */}
+        {/* NOS DISCIPLINES (TABLE ACTIVITY)                                  */}
+        {/* ================================================================= */}
+        <section id="disciplines" className="space-y-6">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
+              Entraînement &amp; Performance
+            </span>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-black text-white">Nos Disciplines</h2>
+          </div>
+
           {activities.length === 0 ? (
-            <p className="rounded-xl border border-neutral-800 bg-[#1A1A1A] p-6 text-sm text-neutral-400">
-              Aucune discipline enregistrée dans la base de données pour le moment.
+            <p className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-400">
+              Aucune discipline enregistrée pour le moment.
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {activities.map((act) => (
-                <div key={act.id} className="rounded-xl border border-neutral-800 bg-[#1A1A1A] p-5">
-                  <h3 className="font-bold text-[#D4AF37]">{act.title}</h3>
-                  <p className="mt-2 text-sm text-neutral-400">{act.description}</p>
+                <div
+                  key={act.id}
+                  className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 hover:border-amber-400/50 transition"
+                >
+                  <div className="mb-3 h-1.5 w-10 rounded-full bg-amber-400" />
+                  <h3 className="text-base font-extrabold uppercase tracking-wide text-white">
+                    {act.title}
+                  </h3>
+                  <p className="mt-2 text-sm text-zinc-400 leading-relaxed">{act.description}</p>
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        {/* Planning des Cours Collectifs (Table Session + User + Reservation) */}
+        {/* ================================================================= */}
+        {/* PLANNING HEBDOMADAIRE EN TEMPS RÉEL                               */}
+        {/* ================================================================= */}
         <section id="planning" className="space-y-6">
-          <h2 className="text-2xl font-bold">Planning des Cours Collectifs</h2>
-          {sessions.length === 0 ? (
-            <p className="rounded-xl border border-neutral-800 bg-[#1A1A1A] p-6 text-sm text-neutral-400">
-              Aucune séance programmée dans la base de données pour le moment.
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
+                Cours Collectifs
+              </span>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-black text-white">
+                Planning Hebdomadaire
+              </h2>
+            </div>
+            <Link
+              href={session ? dashboardHref : "/login"}
+              className="rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-2 text-xs font-bold text-amber-400 hover:bg-amber-400 hover:text-black transition"
+            >
+              Réserver une séance →
+            </Link>
+          </div>
+
+          {sessionsWithSchedule.length === 0 ? (
+            <p className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-400">
+              Aucune séance programmée pour le moment.
             </p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {sessions.map((s) => (
-                <div key={s.id} className="rounded-xl border border-neutral-800 bg-[#1A1A1A] p-5">
-                  <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-                    <span className="text-xs font-black uppercase text-[#D4AF37]">
-                      {s.dayOfWeek ??
-                        new Date(s.startTime).toLocaleDateString("fr-FR", { weekday: "long" })}
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {/* Planning par jour : une colonne par jour (côte à côte), cours empilés par heure */}
+              {groupByDay(sessionsWithSchedule).map((group) => (
+                <div key={group.day} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-amber-400">
+                    {group.label}
+                    <span className="text-xs font-semibold normal-case tracking-normal text-zinc-500">
+                      · {group.items.length} cours
                     </span>
-                    <span className="text-xs text-neutral-400">
-                      {new Date(s.startTime).toLocaleTimeString("fr-FR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                  </h3>
+                  <div className="flex flex-col gap-3">
+                    {group.items.map((s) => {
+                      const { sched } = s;
+
+                      return (
+                        <div
+                          key={s.id}
+                          className={`rounded-2xl border p-5 transition ${
+                            sched.isOngoing
+                              ? "border-amber-400 bg-amber-400/10"
+                              : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                                {sched.timeRange}
+                              </span>
+                              {sched.isOngoing && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-black">
+                                  EN COURS
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <h3 className="mt-3 text-lg font-extrabold text-white">{s.title}</h3>
+                          <p className="text-sm text-zinc-400">Coach {s.coach.name}</p>
+                          <p className="mt-4 text-xs text-zinc-500">
+                            {s.capacity} places · réservation dans l&apos;espace adhérent
+                          </p>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <h3 className="mt-3 text-lg font-bold">{s.title}</h3>
-                  <p className="text-sm text-neutral-400">Coach {s.coach.name}</p>
-                  <p className="mt-3 text-xs font-semibold text-neutral-300">
-                    Inscrits : {s.reservations.length} / {s.capacity}
-                  </p>
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        {/* Grille Tarifaire (Table PricingPlan) */}
+        {/* ================================================================= */}
+        {/* TARIFS & ABONNEMENTS                                              */}
+        {/* ================================================================= */}
         <section id="tarifs" className="space-y-6">
-          <h2 className="text-2xl font-bold">Tarifs &amp; Abonnements</h2>
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
+              Formules &amp; Adhésions
+            </span>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-black text-white">
+              Tarifs &amp; Abonnements
+            </h2>
+          </div>
+
           {pricingPlans.length === 0 ? (
-            <p className="rounded-xl border border-neutral-800 bg-[#1A1A1A] p-6 text-sm text-neutral-400">
-              Aucune formule tarifaire enregistrée dans la base de données pour le moment.
+            <p className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-400">
+              Aucune formule tarifaire enregistrée pour le moment.
             </p>
           ) : (
             <div className="grid gap-6 md:grid-cols-3">
               {pricingPlans.map((t) => (
                 <div
                   key={t.id}
-                  className={`rounded-2xl border p-6 ${
-                    t.popular ? "border-[#D4AF37] bg-[#1E1C14]" : "border-neutral-800 bg-[#1A1A1A]"
+                  className={`relative flex flex-col justify-between rounded-2xl border p-7 ${
+                    t.popular
+                      ? "border-amber-400 bg-gradient-to-b from-amber-400/15 to-zinc-950 shadow-xl shadow-amber-400/10"
+                      : "border-zinc-800 bg-zinc-900/60"
                   }`}
                 >
-                  <p className="text-sm font-bold uppercase text-[#D4AF37]">{t.name}</p>
-                  <p className="mt-2 text-3xl font-black">{t.price}</p>
-                  <p className="mt-3 text-sm text-neutral-400">{t.description}</p>
+                  {t.popular && (
+                    <span className="absolute -top-3 right-6 rounded-full bg-amber-400 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-black">
+                      Populaire
+                    </span>
+                  )}
+
+                  <div>
+                    <p className="text-sm font-extrabold uppercase tracking-wider text-amber-400">
+                      {t.name}
+                    </p>
+                    <p className="mt-3 text-4xl font-black text-white">{t.price}</p>
+                    <p className="mt-4 text-sm text-zinc-300 leading-relaxed">{t.description}</p>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-zinc-800/80">
+                    <a
+                      href="tel:+21620328516"
+                      className={`block w-full rounded-xl py-2.5 text-center text-xs font-extrabold uppercase tracking-wider transition ${
+                        t.popular
+                          ? "bg-amber-400 text-black hover:bg-amber-300"
+                          : "border border-zinc-700 bg-zinc-950 text-white hover:border-amber-400 hover:text-amber-400"
+                      }`}
+                    >
+                      S&apos;inscrire au guichet · 20 328 516
+                    </a>
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </section>
       </main>
+
+      {/* ================================================================= */}
+      {/* FOOTER OFFICIEL AVEC INSTAGRAM, FACEBOOK & TÉLÉPHONE              */}
+      {/* ================================================================= */}
+      <footer id="contact" className="mt-20 border-t border-zinc-800 bg-zinc-950">
+        <div className="mx-auto max-w-6xl px-6 py-12">
+          <div className="grid gap-10 md:grid-cols-3 md:items-start">
+            <div className="space-y-3">
+              <Logo size="md" />
+              <p className="text-sm font-bold text-amber-400">
+                Fit Yourself and Love Your Body 💪
+              </p>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Club de sport mixte à Dar-Chaabane El Fehri, Nabeul. Musculation, cardio-training et
+                cours collectifs encadrés.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
+                Contact &amp; Localisation
+              </h3>
+              <p className="text-sm text-zinc-300">
+                📍 24 Avenue de la Paix, Dar-Chaabane El Fehri, Nabeul 8011
+              </p>
+              <p className="text-sm text-zinc-300">
+                📞 Téléphone salle :{" "}
+                <a
+                  href="tel:+21620328516"
+                  className="font-extrabold text-white hover:text-amber-400 transition"
+                >
+                  20 328 516
+                </a>
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
+                Suivez Original Fitness Club
+              </h3>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href="https://www.instagram.com/original.fitness.club/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-bold text-white hover:border-amber-400 hover:text-amber-400 transition"
+                >
+                  <svg className="h-4 w-4 text-amber-400" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                  </svg>
+                  <span>@original.fitness.club</span>
+                </a>
+
+                <a
+                  href="https://www.facebook.com/Original.Fitness.Club"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-bold text-white hover:border-amber-400 hover:text-amber-400 transition"
+                >
+                  <svg className="h-4 w-4 text-amber-400" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z" />
+                  </svg>
+                  <span>Original.Fitness Club</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 border-t border-zinc-800/80 pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+            <p>© {new Date().getFullYear()} Original Fitness Club · Tous droits réservés.</p>
+            <p>Dar-Chaabane El Fehri, Nabeul · Tél : 20 328 516</p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

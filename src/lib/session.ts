@@ -17,7 +17,7 @@ export async function createSession(userId: number, role: string) {
   const store = await cookies(); // Obligatoire fi Next.js 15
   store.set(COOKIE_NAME, token, {
     httpOnly: true, // Protégé contre XSS
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.HTTPS === "true", // Permet la connexion en local (http://localhost) avec npm run start
     sameSite: "lax",
     path: "/",
     maxAge: MAX_AGE,
@@ -45,4 +45,4 @@ export async function getSession(): Promise<{ userId: number; role: string } | n
 export async function destroySession() {
   const store = await cookies();
   store.delete(COOKIE_NAME);
-}   
+}

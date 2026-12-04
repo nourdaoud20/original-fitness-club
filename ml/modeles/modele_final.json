@@ -1,0 +1,32 @@
+{
+  "modele": "Régression logistique",
+  "raison_du_choix": "meilleur F1 sur les départs, sans perdre en AUC",
+  "date_entrainement": "2026-12-03",
+  "cible": "renouvele",
+  "classe_surveillee": "parti (renouvele = 0)",
+  "seuil_risque_depart": 0.5,
+  "features": [
+    "nb_renouvellements",
+    "montant_total_paye",
+    "fin_ramadan_ou_ete",
+    "nb_presences",
+    "taux_presence",
+    "seances_par_semaine",
+    "jours_sans_presence_fin",
+    "nb_blocages_fair_play",
+    "a_fait_bilan",
+    "taux_file_attente",
+    "formule_Annuel",
+    "formule_Mensuel",
+    "formule_Semestriel",
+    "formule_Trimestriel"
+  ],
+  "scores_test": {
+    "Accuracy": 0.801,
+    "Précision": 0.795,
+    "Rappel": 0.679,
+    "F1": 0.733,
+    "AUC": 0.865
+  },
+  "auc_validation_croisee": 0.851
+}

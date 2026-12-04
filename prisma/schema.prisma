@@ -8,62 +8,87 @@ datasource db {
 }
 
 model User {
-  id                   Int       @id @default(autoincrement())
-  email                String    @unique
+  id                   Int                  @id @default(autoincrement())
+  email                String               @unique
   name                 String
   password             String
-  role                 String    @default("MEMBER") // ADMIN, COACH, RECEPTIONIST, MEMBER
+  role                 String               @default("MEMBER") // ADMIN, COACH, RECEPTIONIST, MEMBER
 
-  matricule            String?   @unique
+  matricule            String?              @unique
   subscriptionEnd      DateTime?
   fairPlayBlockedUntil DateTime?
-  absencesCount        Int       @default(0)
+  absencesCount        Int                  @default(0)
+  isOnFloor            Boolean              @default(false)
+  onFloorUntil         DateTime? // Fin de la permanence plateau du coach (null = hors plateau)
+  avatarUrl            String?
+  phone                String?
+  mustChangePassword   Boolean              @default(false) // true après une réinitialisation (mot de passe temporaire)
 
   reservations         Reservation[]
   sessionsAsCoach      Session[]
   transactions         MembershipTransaction[]
+  bilanAsMember        OrientationBooking[] @relation("MemberBilans")
+  bilanAsCoach         OrientationBooking[] @relation("CoachBilans")
 
-  createdAt            DateTime  @default(now())
+  createdAt            DateTime             @default(now())
 }
 
 model Session {
-  id           Int           @id @default(autoincrement())
-  title        String
-  dayOfWeek    String?
-  startTime    DateTime
-  endTime      DateTime
-  capacity     Int
-  status       String        @default("SCHEDULED") // SCHEDULED, CANCELLED
+  id               Int           @id @default(autoincrement())
+  title            String
+  dayOfWeek        String?
+  startTime        DateTime
+  endTime          DateTime
+  capacity         Int
+  status           String        @default("SCHEDULED") // SCHEDULED, CANCELLED (legacy / par défaut)
+  cancelledWeekKey String?       // Ex: "2026-W48" -> annulée uniquement pour cette semaine
 
-  coachId      Int
-  coach        User          @relation(fields: [coachId], references: [id])
-  reservations Reservation[]
+  coachId          Int
+  coach            User          @relation(fields: [coachId], references: [id])
+  reservations     Reservation[]
 }
 
 model Reservation {
   id        Int      @id @default(autoincrement())
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
-  sessionId Int
-  session   Session  @relation(fields: [sessionId], references: [id])
+  sessionId   Int
+  session     Session   @relation(fields: [sessionId], references: [id])
+  sessionDate DateTime? // Date + heure exactes de la séance réservée (ex : lundi 30/11 à 19:30)
 
   status    String   @default("CONFIRMED") // CONFIRMED, WAITLIST, PRESENT, ABSENT
   createdAt DateTime @default(now())
 }
 
 model MembershipTransaction {
-  id        Int      @id @default(autoincrement())
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id])
-  amount    Float
-  date      DateTime @default(now())
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  amount     Float
+  date       DateTime  @default(now())
+  label      String? // Formule payée (ex : "Trimestriel") — affichée sur le reçu
+  validUntil DateTime? // Nouvelle date de fin d'adhésion après ce paiement
+}
+
+model OrientationBooking {
+  id          Int      @id @default(autoincrement())
+  memberId    Int
+  member      User     @relation("MemberBilans", fields: [memberId], references: [id])
+  coachId     Int
+  coach       User     @relation("CoachBilans", fields: [coachId], references: [id])
+  scheduledAt DateTime
+  notes       String?
+  status      String   @default("PENDING") // PENDING, CONFIRMED, DONE, CANCELLED
+  createdAt   DateTime @default(now())
 }
 
 model Alert {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   message   String
-  isActive  Boolean  @default(true)
-  updatedAt DateTime @updatedAt
+  isActive  Boolean   @default(true)
+  expiresAt DateTime? // null = bannière de l'admin ; sinon disparaît toute seule (fin de la séance annulée)
+  sessionId Int? // Renseigné pour une alerte automatique d'annulation de cours
+  updatedAt DateTime  @updatedAt
 }
 
 model Activity {
@@ -79,6 +104,7 @@ model PricingPlan {
   description String
   popular     Boolean @default(false)
 }
+
 model OpeningHour {
   id        Int      @id @default(autoincrement())
   days      String   // Ex: "Lundi – Vendredi"

@@ -3,14 +3,23 @@ import { jwtVerify } from "jose";
 
 const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
+function getHomeByRole(role?: string) {
+  if (role === "ADMIN") return "/admin";
+  if (role === "COACH") return "/coach";
+  if (role === "RECEPTIONIST") return "/reception";
+  return "/dashboard";
+}
+
 export async function middleware(req: NextRequest) {
   const token = req.cookies.get("session")?.value;
   let isAuth = false;
+  let role: string | undefined;
 
   if (token) {
     try {
-      await jwtVerify(token, secret);
+      const { payload } = await jwtVerify(token, secret);
       isAuth = true;
+      role = typeof payload.role === "string" ? payload.role : undefined;
     } catch {
       isAuth = false;
     }
@@ -18,27 +27,37 @@ export async function middleware(req: NextRequest) {
 
   const { pathname } = req.nextUrl;
   const isAuthPage = pathname === "/login" || pathname === "/register";
-  
-  // Les routes eli lezemhom compte (Adhérent, Coach, Admin, Réception)
-  const isPrivateRoute = 
-    pathname.startsWith("/dashboard") || 
-    pathname.startsWith("/coach") || 
-    pathname.startsWith("/admin") || 
-    pathname.startsWith("/reception");
 
-  // Ken y7eb yodkhol l'route privée w houwa mouch connecté -> Raja3 lel Login
+  const isPrivateRoute =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/coach") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/reception") ||
+    pathname.startsWith("/changer-mot-de-passe") ||
+    pathname.startsWith("/recu");
+
+  // Non connecté sur route privée -> /login
   if (isPrivateRoute && !isAuth) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
 
-  // Ken houwa connecté w y7eb yemchi lel Login/Register -> Hzzou lel Dashboard
+  // Déjà connecté sur /login ou /register -> Espace correspondant à son rôle
   if (isAuthPage && isAuth) {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+    return NextResponse.redirect(new URL(getHomeByRole(role), req.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/coach/:path*", "/admin/:path*", "/reception/:path*", "/login", "/register"],
+  matcher: [
+    "/dashboard/:path*",
+    "/coach/:path*",
+    "/admin/:path*",
+    "/reception/:path*",
+    "/changer-mot-de-passe",
+    "/recu/:path*",
+    "/login",
+    "/register",
+  ],
 };

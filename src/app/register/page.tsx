@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
+export const metadata = { title: "Créer un compte" };
 
 export default function RegisterInfoPage() {
   return (
