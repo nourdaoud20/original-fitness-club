@@ -30,7 +30,7 @@ export async function POST(request: Request) {
         OR: [
           { matricule: extractedMatricule || "" },
           { email: rawQuery.toLowerCase() },
-          { name: { contains: rawQuery } },
+          { name: { contains: rawQuery, mode: "insensitive" } }, // PostgreSQL : sans tenir compte des majuscules
         ],
       },
       include: {
