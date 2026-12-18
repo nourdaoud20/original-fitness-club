@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import Pagination, { usePagination } from "@/components/Pagination";
 import type { AdherentRisque, NiveauRisque, PredictionsFidelite, ResultatPredictions } from "@/lib/ml";
 
 type Filtre = "tous" | NiveauRisque;
@@ -120,6 +121,9 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
       );
   }, [adherents, filtre, tri, recherche]);
 
+  // 10 adhérents par page ; retour page 1 si on change le filtre, le tri ou la recherche
+  const pageListe = usePagination(liste, 10, `${filtre}|${tri}|${recherche}`);
+
   const facteursAffiches = facteurs.slice(0, 8);
   const poidsMax = Math.max(...facteursAffiches.map((f) => Math.abs(f.poids)), 0.01);
 
@@ -134,25 +138,25 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
         )}
 
         {/* --- Chiffres clés --- */}
-        <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-            <p className="text-xs uppercase tracking-wider text-zinc-400">Adhérents analysés</p>
-            <p className="mt-1 text-2xl font-extrabold">{compte.tous}</p>
+        <section className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-5">
+            <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">Adhérents analysés</p>
+            <p className="mt-1 text-xl font-extrabold sm:text-2xl">{compte.tous}</p>
           </div>
-          <div className="rounded-2xl border border-red-500/30 bg-zinc-900/70 p-4 sm:p-5">
-            <p className="text-xs uppercase tracking-wider text-zinc-400">Risque élevé</p>
-            <p className="mt-1 text-2xl font-extrabold text-red-400">{compte.eleve}</p>
-            <p className="text-[11px] text-zinc-500">risque de départ ≥ 60 %</p>
+          <div className="rounded-2xl border border-red-500/30 bg-zinc-900/70 p-3 sm:p-5">
+            <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">Risque élevé</p>
+            <p className="mt-1 text-xl font-extrabold sm:text-2xl text-red-400">{compte.eleve}</p>
+            <p className="hidden text-[11px] text-zinc-500 sm:block">risque de départ ≥ 60 %</p>
           </div>
-          <div className="rounded-2xl border border-amber-400/30 bg-zinc-900/70 p-4 sm:p-5">
-            <p className="text-xs uppercase tracking-wider text-zinc-400">Risque moyen</p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-400">{compte.moyen}</p>
-            <p className="text-[11px] text-zinc-500">entre 40 % et 60 %</p>
+          <div className="rounded-2xl border border-amber-400/30 bg-zinc-900/70 p-3 sm:p-5">
+            <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">Risque moyen</p>
+            <p className="mt-1 text-xl font-extrabold sm:text-2xl text-amber-400">{compte.moyen}</p>
+            <p className="hidden text-[11px] text-zinc-500 sm:block">entre 40 % et 60 %</p>
           </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-            <p className="text-xs uppercase tracking-wider text-zinc-400">À relancer cette semaine</p>
-            <p className="mt-1 text-2xl font-extrabold">{urgents}</p>
-            <p className="text-[11px] text-zinc-500">à risque, fin dans 7 jours ou moins</p>
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-5">
+            <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">À relancer cette semaine</p>
+            <p className="mt-1 text-xl font-extrabold sm:text-2xl">{urgents}</p>
+            <p className="hidden text-[11px] text-zinc-500 sm:block">à risque, fin dans 7 jours ou moins</p>
           </div>
         </section>
 
@@ -165,14 +169,14 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
                 type="search"
                 value={recherche}
                 onChange={(e) => setRecherche(e.target.value)}
-                placeholder="🔍 Nom ou matricule…"
+                placeholder="Rechercher un nom ou un matricule…"
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs focus:border-amber-400 focus:outline-none sm:w-56"
               />
               <select
                 value={tri}
                 onChange={(e) => setTri(e.target.value as Tri)}
                 aria-label="Trier la liste"
-                className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs focus:border-amber-400 focus:outline-none sm:w-auto"
               >
                 <option value="risque">Trier : risque le plus élevé</option>
                 <option value="fin">Trier : fin d&apos;abonnement la plus proche</option>
@@ -180,13 +184,14 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          {/* Téléphone : pastilles sur une ligne qui défile */}
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
             {(["tous", "eleve", "moyen", "faible"] as Filtre[]).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFiltre(f)}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
                   filtre === f ? "bg-amber-400 text-black" : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                 }`}
               >
@@ -202,11 +207,14 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
                 : "Aucun adhérent ne correspond."}
             </p>
           ) : (
+            <>
             <ul className="space-y-3">
-              {liste.map((a) => (
+              {pageListe.elements.map((a) => (
                 <CarteAdherent key={a.matricule} adherent={a} aujourdHui={aujourdHui} />
               ))}
             </ul>
+            <Pagination {...pageListe} />
+            </>
           )}
         </section>
 
@@ -258,7 +266,7 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-zinc-500">
+            <p className="hidden text-[11px] text-zinc-500 sm:block">
               Scores mesurés sur des adhérents jamais vus pendant l&apos;entraînement. Mise à jour :{" "}
               {new Date(predictions.genere_le).toLocaleString("fr-FR", { timeZone: "Africa/Tunis" })}.
             </p>
@@ -274,7 +282,7 @@ function CarteAdherent({ adherent: a, aujourdHui }: { adherent: AdherentRisque; 
   const urgent = a.niveau !== "faible" && jours <= 7;
 
   return (
-    <li className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-4">
+    <li className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold text-white">{a.nom}</p>
@@ -306,7 +314,7 @@ function CarteAdherent({ adherent: a, aujourdHui }: { adherent: AdherentRisque; 
       )}
       {a.niveau !== "faible" && (
         <p className="mt-3 rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
-          👉 <strong>Action conseillée :</strong> {a.action}
+          <strong>Action conseillée :</strong> {a.action}
         </p>
       )}
     </li>

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Html5Qrcode } from "html5-qrcode";
 import Logo from "@/components/Logo";
 import LogoutButton from "@/components/LogoutButton";
+import Pagination, { usePagination } from "@/components/Pagination";
+import ChoixJour, { useJourChoisi } from "@/components/ChoixJour";
 import { getRealTimeSessionStatus } from "@/lib/schedule";
 import AttendanceSupervision from "@/components/AttendanceSupervision";
 import ResetPasswordButton from "@/components/ResetPasswordButton";
@@ -390,39 +392,69 @@ export default function ReceptionDashboardClient({
       (m.matricule && m.matricule.toLowerCase().includes(q))
     );
   });
+  // Pagination du répertoire (10 par page, retour page 1 quand on tape une recherche)
+  const pageMembres = usePagination(filteredMembers, 10, memberFilter);
+
+  // Planning sur téléphone : un jour à la fois (aujourd'hui par défaut)
+  const groupesPlanning = groupByDay(sessions);
+  const { jourVisible, setJour } = useJourChoisi(groupesPlanning);
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col lg:flex-row">
       {/* SIDEBAR LATÉRALE MODERNE */}
-      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-5">
-        <div className="space-y-8">
+      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:backdrop-blur-md lg:p-5">
+        <div className="space-y-3 lg:space-y-8">
           <div className="flex items-center justify-between lg:justify-start gap-3 px-1">
-            <Logo />
-            <span className="lg:hidden rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-400">
-              Accueil
-            </span>
+            <span className="lg:hidden"><Logo size="sm" /></span>
+            <span className="hidden lg:inline-flex"><Logo /></span>
+            {/* Téléphone : badge, avatar (Mon compte) et déconnexion dans la même barre */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="max-w-[7rem] truncate whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
+                Accueil
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("account");
+                  setFeedback(null);
+                }}
+                aria-label="Mon compte"
+                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400 bg-zinc-800"
+              >
+                {avatarPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatarPreview} alt={staff.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-sm font-extrabold text-amber-400">
+                    {staff.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
+              <LogoutButton compact />
+            </div>
           </div>
 
-          <nav className="flex flex-row lg:flex-col gap-2 overflow-x-auto">
+          <nav className="grid grid-cols-4 gap-1.5 lg:flex lg:flex-col lg:gap-2">
             <button
               onClick={() => {
                 setActiveTab("checkin");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "checkin"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
                 />
               </svg>
-              <span>Contrôle d&apos;Accès</span>
+              <span className="lg:hidden">Accès</span>
+              <span className="hidden lg:inline">Contrôle d&apos;Accès</span>
             </button>
 
             <button
@@ -430,20 +462,21 @@ export default function ReceptionDashboardClient({
                 setActiveTab("register");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "register"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"
                 />
               </svg>
-              <span>Inscriptions &amp; Caisse</span>
+              <span className="lg:hidden">Caisse</span>
+              <span className="hidden lg:inline">Inscriptions &amp; Caisse</span>
             </button>
 
             <button
@@ -451,20 +484,21 @@ export default function ReceptionDashboardClient({
                 setActiveTab("planning");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "planning"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
-              <span>Pointage &amp; Planning</span>
+              <span className="lg:hidden">Planning</span>
+              <span className="hidden lg:inline">Pointage &amp; Planning</span>
             </button>
 
             <button
@@ -472,20 +506,21 @@ export default function ReceptionDashboardClient({
                 setActiveTab("account");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "account"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                 />
               </svg>
-              <span>Mon Compte</span>
+              <span className="lg:hidden">Compte</span>
+              <span className="hidden lg:inline">Mon Compte</span>
             </button>
           </nav>
         </div>
@@ -503,10 +538,10 @@ export default function ReceptionDashboardClient({
 
       {/* ZONE PRINCIPALE */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+        <header className="hidden border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5 lg:sticky lg:top-0 lg:z-30 lg:block">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-amber-400">
                 Espace Réception &amp; Accueil
               </span>
               <h1 className="text-base sm:text-lg font-bold text-white">
@@ -520,10 +555,10 @@ export default function ReceptionDashboardClient({
               </h1>
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <Link
                 href="/"
-                className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
+                className="hidden sm:inline-block rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
               >
                 Vitrine du Club
               </Link>
@@ -535,7 +570,7 @@ export default function ReceptionDashboardClient({
                   setFeedback(null);
                 }}
                 title="Mon Compte"
-                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 py-1 pl-1.5 pr-3.5 hover:border-amber-400/60 transition"
+                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 p-1 sm:py-1 sm:pl-1.5 sm:pr-3.5 hover:border-amber-400/60 transition"
               >
                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-amber-400 bg-zinc-800 flex items-center justify-center">
                   {avatarPreview ? (
@@ -555,29 +590,26 @@ export default function ReceptionDashboardClient({
                 </div>
               </button>
 
-              <div className="lg:hidden">
-                <LogoutButton />
-              </div>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 space-y-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-8">
           {/* KPIs Guichet */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Adhérents Actifs</p>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-5">
+              <p className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400">Adhérents Actifs</p>
               <p className="mt-1 text-2xl font-extrabold text-emerald-400">
                 {activeMembersCount}{" "}
                 <span className="text-xs font-normal text-zinc-400">/ {members.length} inscrits</span>
               </p>
             </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Encaissements du Jour</p>
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-5">
+              <p className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400">Encaissements du Jour</p>
               <p className="mt-1 text-2xl font-extrabold text-amber-400">{todayRevenue} DT</p>
             </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Coachs sur le Plateau</p>
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3 sm:p-5">
+              <p className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400">Coachs sur le Plateau</p>
               <p className="mt-1 text-2xl font-extrabold text-white">
                 {coaches.filter((c) => c.isOnFloor).length}{" "}
                 <span className="text-xs font-normal text-zinc-400">en salle</span>
@@ -613,7 +645,7 @@ export default function ReceptionDashboardClient({
           {/* =============================================================== */}
           {activeTab === "checkin" && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 space-y-5">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6 space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-amber-400">Vérification d&apos;Accès Adhérent</h2>
                   <p className="mt-1 text-sm text-zinc-400">
@@ -673,7 +705,7 @@ export default function ReceptionDashboardClient({
               </section>
 
               {/* Résultat du Contrôle d'Accès */}
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 flex flex-col justify-center">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6 flex flex-col justify-center">
                 {!checkinResult ? (
                   <div className="text-center py-10 space-y-2">
                     <p className="text-sm font-semibold text-zinc-300">En attente d&apos;un contrôle</p>
@@ -765,7 +797,7 @@ export default function ReceptionDashboardClient({
             <div className="space-y-8">
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Inscription Nouvel Adhérent */}
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-amber-400">Nouvelle Inscription au Guichet</h2>
                   <p className="mt-1 text-xs text-zinc-400">
                     Génère automatiquement le matricule officiel et active l&apos;abonnement après règlement.
@@ -847,7 +879,7 @@ export default function ReceptionDashboardClient({
                 </section>
 
                 {/* Renouvellement & Encaissement Rapide */}
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-amber-400">Renouvellement &amp; Encaissement</h2>
                   <p className="mt-1 text-xs text-zinc-400">
                     Prolonge la date de validité d&apos;un adhérent et enregistre le paiement en caisse.
@@ -898,7 +930,7 @@ export default function ReceptionDashboardClient({
               </div>
 
               {/* Annuaire Adhérents */}
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <h2 className="text-lg font-bold text-amber-400">Répertoire des Adhérents</h2>
                   <input
@@ -910,7 +942,46 @@ export default function ReceptionDashboardClient({
                   />
                 </div>
 
-                <div className="mt-4 overflow-x-auto">
+                {/* Téléphone : une carte par adhérent (pas de tableau qui déborde) */}
+                <ul className="mt-4 space-y-2 sm:hidden">
+                  {pageMembres.elements.map((m) => {
+                    const valid = m.subscriptionEnd && new Date(m.subscriptionEnd) >= now;
+                    return (
+                      <li key={m.id} className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">{m.name}</p>
+                            <p className="font-mono text-[11px] font-bold text-amber-400">
+                              {m.matricule || `MEM-${m.id}`}
+                              <span className="font-sans font-normal text-zinc-500"> · {m.phone || "—"}</span>
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              valid ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"
+                            }`}
+                          >
+                            {m.subscriptionEnd
+                              ? new Date(m.subscriptionEnd).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })
+                              : "Expiré"}
+                          </span>
+                        </div>
+                        <div className="mt-2.5 flex gap-2 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setRenewMemberId(String(m.id))}
+                            className="flex-1 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 font-semibold text-amber-300 hover:bg-amber-400/20"
+                          >
+                            Sélectionner
+                          </button>
+                          <ResetPasswordButton userId={m.id} userName={m.name} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="mt-4 hidden overflow-x-auto sm:block">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
@@ -922,7 +993,7 @@ export default function ReceptionDashboardClient({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-800/60">
-                      {filteredMembers.map((m) => {
+                      {pageMembres.elements.map((m) => {
                         const valid = m.subscriptionEnd && new Date(m.subscriptionEnd) >= now;
                         return (
                           <tr key={m.id} className="hover:bg-zinc-950/60">
@@ -965,6 +1036,7 @@ export default function ReceptionDashboardClient({
                     </tbody>
                   </table>
                 </div>
+                <Pagination {...pageMembres} />
               </section>
             </div>
           )}
@@ -978,12 +1050,19 @@ export default function ReceptionDashboardClient({
             <AttendanceSupervision />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <section className="lg:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="lg:col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">Planning des Cours Collectifs</h2>
-                <div className="mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <>
+                <ChoixJour groupes={groupesPlanning} jourVisible={jourVisible} setJour={setJour} />
+                <div className="mt-3 grid sm:mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {/* Planning par jour : une colonne par jour (côte à côte), cours empilés par heure */}
-                  {groupByDay(sessions).map((group) => (
-                    <div key={group.day} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+                  {groupesPlanning.map((group) => (
+                    <div
+                      key={group.day}
+                      className={`rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 ${
+                        group.day === jourVisible ? "" : "hidden sm:block"
+                      }`}
+                    >
                       <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-amber-400">
                         {group.label}
                         <span className="text-xs font-semibold normal-case tracking-normal text-zinc-500">
@@ -1025,9 +1104,10 @@ export default function ReceptionDashboardClient({
                     </div>
                   ))}
                 </div>
+                </>
               </section>
 
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">Coachs sur le Plateau</h2>
                 <div className="mt-4 space-y-2.5">
                   {coaches.map((c) => (
@@ -1138,7 +1218,7 @@ export default function ReceptionDashboardClient({
               </section>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Mes Informations</h3>
                   <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
                     <div>
@@ -1186,7 +1266,7 @@ export default function ReceptionDashboardClient({
                   </form>
                 </section>
 
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Changer mon Mot de Passe</h3>
                   <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
                     <div>

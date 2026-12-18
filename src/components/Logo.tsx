@@ -11,7 +11,8 @@ export default function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
         alt="Original Fitness Club"
         className={`${imgSize} w-auto rounded-lg object-contain`}
       />
-      <span className={`${textSize} font-black tracking-wider text-white`}>
+      {/* Sur téléphone, le logo (image) suffit : le texte apparaît à partir de la tablette */}
+      <span className={`${textSize} hidden sm:inline font-black tracking-wider text-white`}>
         ORIGINAL <span className="text-[#D4AF37]">FIT</span>
       </span>
     </Link>

@@ -10,6 +10,9 @@ import AttendanceSupervision from "@/components/AttendanceSupervision";
 import type { Reports } from "@/lib/reports";
 import ResetPasswordButton from "@/components/ResetPasswordButton";
 import { groupByDay } from "@/lib/planning";
+import Pagination, { usePagination } from "@/components/Pagination";
+import Repliable from "@/components/Repliable";
+import ChoixJour, { useJourChoisi } from "@/components/ChoixJour";
 
 type AdminProfile = {
   id: number;
@@ -635,26 +638,56 @@ export default function AdminDashboardClient({
     return [m.name, m.email, m.matricule ?? "", m.phone ?? ""].some((v) => normalizeSearch(v).includes(q));
   });
 
+  // --- PAGINATION (10 par page ; retour page 1 quand la recherche ou le filtre change) ---
+  const pageMembres = usePagination(filteredMembers, 10, `${memberSearch}|${memberFilter}`);
+  const pageCoachs = usePagination(coaches, 10);
+  const pageAccueil = usePagination(receptionists, 10);
+
+  // --- PLANNING : sur téléphone, un jour à la fois (aujourd'hui par défaut) ---
+  const groupesPlanning = groupByDay(sessions);
+  const { jourVisible, setJour } = useJourChoisi(groupesPlanning);
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col lg:flex-row">
       {/* SIDEBAR LATÉRALE MODERNE */}
-      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-4 lg:p-5">
-        <div className="space-y-4 lg:space-y-8">
-          <div className="flex items-center justify-between lg:justify-start gap-3 px-1">
-            <Logo />
-            <span className="lg:hidden whitespace-nowrap rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-400">
-              Admin
-            </span>
+      {/* Téléphone : barre compacte collée en haut (logo, compte, onglets qui défilent) */}
+      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:backdrop-blur-md lg:p-5">
+        <div className="space-y-3 lg:space-y-8">
+          <div className="flex items-center justify-between gap-3 px-1 lg:justify-start">
+            <span className="lg:hidden"><Logo size="sm" /></span>
+            <span className="hidden lg:inline-flex"><Logo /></span>
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
+                Admin
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("account");
+                  setFeedback(null);
+                }}
+                aria-label="Mon compte"
+                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-amber-400 bg-zinc-800"
+              >
+                {avatarPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatarPreview} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-sm font-extrabold text-amber-400">{admin.name.charAt(0).toUpperCase()}</span>
+                )}
+              </button>
+              <LogoutButton compact />
+            </div>
           </div>
 
-          <nav className="grid grid-cols-3 gap-2 lg:flex lg:flex-col">
+          <nav className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
             {[
-              { id: "planning", label: "Planning & Cours" },
-              { id: "reports", label: "Rapports & Pointage" },
-              { id: "members", label: "Adhérents & Fair-Play" },
-              { id: "staff", label: "Équipe (Coachs & Accueil)" },
-              { id: "catalog", label: "Vitrine, Tarifs & Alertes" },
-              { id: "account", label: "Mon Compte Admin" },
+              { id: "planning", label: "Planning & Cours", court: "Planning" },
+              { id: "members", label: "Adhérents & Fair-Play", court: "Adhérents" },
+              { id: "reports", label: "Rapports & Pointage", court: "Rapports" },
+              { id: "staff", label: "Équipe (Coachs & Accueil)", court: "Équipe" },
+              { id: "catalog", label: "Vitrine, Tarifs & Alertes", court: "Vitrine & tarifs" },
+              { id: "account", label: "Mon Compte Admin", court: "Mon compte" },
             ].map((item) => (
               <button
                 key={item.id}
@@ -662,21 +695,23 @@ export default function AdminDashboardClient({
                   setActiveTab(item.id as typeof activeTab);
                   setFeedback(null);
                 }}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-center text-[11px] leading-tight font-semibold transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 lg:flex lg:items-center lg:whitespace-normal lg:rounded-xl lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                   activeTab === item.id
                     ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                    : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
                 }`}
               >
-                <span>{item.label}</span>
+                <span className="lg:hidden">{item.court}</span>
+                <span className="hidden lg:inline">{item.label}</span>
               </button>
             ))}
             {/* Module ML : page à part (/admin/analytics, cahier des charges § 3.6) */}
             <Link
               href="/admin/analytics"
-              className="col-span-3 flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 px-2 py-2.5 text-[11px] font-semibold text-amber-400 transition-all duration-200 hover:bg-amber-400/10 lg:col-span-1 lg:justify-start lg:px-4 lg:py-3.5 lg:text-sm"
+              className="shrink-0 whitespace-nowrap rounded-full border border-amber-400/40 px-3.5 py-2 text-xs font-semibold text-amber-400 transition-all duration-200 hover:bg-amber-400/10 lg:flex lg:items-center lg:rounded-xl lg:px-4 lg:py-3.5 lg:text-sm"
             >
-              <span> Prédiction fidélité</span>
+              <span className="lg:hidden">Prédiction</span>
+              <span className="hidden lg:inline">Prédiction fidélité</span>
             </Link>
           </nav>
         </div>
@@ -694,7 +729,7 @@ export default function AdminDashboardClient({
 
       {/* ZONE PRINCIPALE */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-4 py-3 sm:px-6 sm:py-3.5 lg:sticky lg:top-0 lg:z-30">
+        <header className="hidden border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5 lg:sticky lg:top-0 lg:z-30 lg:block">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div className="min-w-0">
               <span className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-amber-400">
@@ -750,38 +785,53 @@ export default function AdminDashboardClient({
                 </div>
               </button>
 
-              <div className="lg:hidden">
-                <LogoutButton />
-              </div>
             </div>
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-8">
           {/* KPIs Globaux */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Équipe Active</p>
-              <p className="mt-1 text-2xl font-extrabold text-amber-400">
-                {coaches.length} <span className="text-xs font-normal text-zinc-400">coachs</span> ·{" "}
-                {receptionists.length}{" "}
-                <span className="text-xs font-normal text-zinc-400">accueil</span>
+          {/* Téléphone : 4 petits chiffres sur une ligne, seulement dans l'onglet Planning */}
+          <div className={`${activeTab === "planning" ? "grid" : "hidden lg:grid"} grid-cols-4 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4`}>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+              <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                <span className="sm:hidden">Coachs</span>
+                <span className="hidden sm:inline">Équipe Active</span>
+              </p>
+              <p className="mt-1 text-base font-extrabold text-amber-400 sm:text-2xl">
+                {coaches.length}
+                <span className="hidden sm:inline">
+                  {" "}<span className="text-xs font-normal text-zinc-400">coachs</span> · {receptionists.length}{" "}
+                  <span className="text-xs font-normal text-zinc-400">accueil</span>
+                </span>
               </p>
             </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Cours Collectifs</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">{sessions.length}</p>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+              <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                <span className="sm:hidden">Cours</span>
+                <span className="hidden sm:inline">Cours Collectifs</span>
+              </p>
+              <p className="mt-1 text-base font-extrabold text-white sm:text-2xl">{sessions.length}</p>
             </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Adhérents Actifs</p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-400">
-                {activeSubscriptions}{" "}
-                <span className="text-xs font-normal text-zinc-400">/ {members.length}</span>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+              <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                <span className="sm:hidden">Actifs</span>
+                <span className="hidden sm:inline">Adhérents Actifs</span>
+              </p>
+              <p className="mt-1 text-base font-extrabold text-emerald-400 sm:text-2xl">
+                {activeSubscriptions}
+                <span className="text-xs font-normal text-zinc-400">/{members.length}</span>
               </p>
             </div>
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-5">
-              <p className="text-xs uppercase tracking-wider text-zinc-400">Recettes Totales</p>
-              <p className="mt-1 text-2xl font-extrabold text-amber-400">{totalRevenue} DT</p>
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+              <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                <span className="sm:hidden">Recettes</span>
+                <span className="hidden sm:inline">Recettes Totales</span>
+              </p>
+              <p className="mt-1 whitespace-nowrap text-base font-extrabold text-amber-400 sm:text-2xl">
+                {totalRevenue}
+                <span className="text-xs font-normal sm:text-2xl sm:font-extrabold"> DT</span>
+              </p>
             </div>
           </div>
 
@@ -812,10 +862,11 @@ export default function AdminDashboardClient({
           {/* ONGLET 1 : PLANNING HEBDOMADAIRE (SANS DATE FIXE)               */}
           {/* =============================================================== */}
           {activeTab === "planning" && (
-            <div className="space-y-8">
+            <div className="space-y-6 sm:space-y-8">
+              <Repliable label="Programmer un cours" forceOuvert={editingSessionId !== null}>
               <form
                 onSubmit={handleSaveSession}
-                className={`space-y-4 rounded-2xl border p-6 ${
+                className={`space-y-4 rounded-2xl border p-4 sm:p-6 ${
                   editingSessionId !== null
                     ? "border-amber-400/60 bg-amber-400/5"
                     : "border-zinc-800 bg-zinc-900/60"
@@ -934,6 +985,7 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
               </form>
+              </Repliable>
 
               {/* Liste des cours temps réel */}
               <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
@@ -943,10 +995,18 @@ export default function AdminDashboardClient({
                 {sessions.length === 0 ? (
                   <p className="mt-4 text-sm text-zinc-500">Aucun cours programmé.</p>
                 ) : (
-                  <div className="mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {/* Planning par jour : une colonne par jour (côte à côte), cours empilés par heure */}
-                    {groupByDay(sessions).map((group) => (
-                      <div key={group.day} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+                  <>
+                  {/* Téléphone : choix du jour */}
+                  <ChoixJour groupes={groupesPlanning} jourVisible={jourVisible} setJour={setJour} />
+                  <div className="mt-3 grid items-start gap-4 sm:mt-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {/* Planning par jour : une colonne par jour (côte à côte) ; sur téléphone, le jour choisi */}
+                    {groupesPlanning.map((group) => (
+                      <div
+                        key={group.day}
+                        className={`rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 ${
+                          group.day === jourVisible ? "" : "hidden sm:block"
+                        }`}
+                      >
                         <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-amber-400">
                           {group.label}
                           <span className="text-xs font-semibold normal-case tracking-normal text-zinc-500">
@@ -996,24 +1056,25 @@ export default function AdminDashboardClient({
                                   </p>
                                 </div>
 
-                                <div className="flex items-center gap-2 pt-2 border-t border-zinc-800/80">
+                                {/* 2 colonnes : Modifier | Supprimer, puis Annuler/Réactiver sur toute la largeur */}
+                                <div className="grid grid-cols-2 gap-2 border-t border-zinc-800/80 pt-2">
                                   <button
                                     onClick={() => startEditSession(s)}
-                                    className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-300"
+                                    className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-300"
                                   >
                                     Modifier
                                   </button>
                                   <button
-                                    onClick={() => handleToggleSessionStatus(s.id, s.status)}
-                                    className="flex-1 rounded-lg border border-amber-400/40 bg-amber-400/10 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
-                                  >
-                                    {s.status === "CANCELLED" ? "Réactiver" : "Annuler séance"}
-                                  </button>
-                                  <button
                                     onClick={() => handleDeleteSession(s.id)}
-                                    className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                                    className="rounded-lg border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20"
                                   >
                                     Supprimer
+                                  </button>
+                                  <button
+                                    onClick={() => handleToggleSessionStatus(s.id, s.status)}
+                                    className="col-span-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
+                                  >
+                                    {s.status === "CANCELLED" ? "Réactiver" : "Annuler séance"}
                                   </button>
                                 </div>
                               </div>
@@ -1023,6 +1084,7 @@ export default function AdminDashboardClient({
                       </div>
                     ))}
                   </div>
+                  </>
                 )}
               </section>
             </div>
@@ -1132,10 +1194,11 @@ export default function AdminDashboardClient({
           )}
 
           {activeTab === "members" && (
-            <div className="space-y-8">
+            <div className="space-y-6 sm:space-y-8">
+              <Repliable label="Inscrire un adhérent">
               <form
                 onSubmit={handleCreateMember}
-                className="space-y-4 rounded-2xl border border-amber-400/40 bg-zinc-900/60 p-6"
+                className="space-y-4 rounded-2xl border border-amber-400/40 bg-zinc-900/60 p-4 sm:p-6"
               >
                 <h2 className="text-lg font-bold text-amber-400">
                   Caisse · Inscrire un Nouvel Adhérent
@@ -1206,6 +1269,7 @@ export default function AdminDashboardClient({
                   + Encaisser &amp; Créer le Compte Adhérent
                 </button>
               </form>
+              </Repliable>
 
               <div className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1261,16 +1325,16 @@ export default function AdminDashboardClient({
                       Aucun adhérent ne correspond à la recherche.
                     </p>
                   )}
-                  {filteredMembers.map((m) => {
+                  {pageMembres.elements.map((m) => {
                     const isActive = m.subscriptionEnd && new Date(m.subscriptionEnd) >= now;
                     const isBlocked =
                       m.fairPlayBlockedUntil && new Date(m.fairPlayBlockedUntil) > now;
                     return (
                       <div
                         key={m.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4"
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 sm:p-4"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-bold text-white">
                             {m.name}{" "}
                             <span className="font-mono text-xs text-amber-400">
@@ -1296,7 +1360,7 @@ export default function AdminDashboardClient({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                           {isBlocked && (
                             <button
                               onClick={() => handleUnblockFairPlay(m.id)}
@@ -1306,12 +1370,13 @@ export default function AdminDashboardClient({
                             </button>
                           )}
                           <ResetPasswordButton userId={m.id} userName={m.name} />
-                          {/* Renouvellement : formule du catalogue (prix toujours à jour) */}
+                          {/* Renouvellement : formule du catalogue (prix toujours à jour) — sur sa propre ligne au téléphone */}
+                          <div className="flex w-full items-center gap-2 sm:w-auto">
                           <select
                             value={renewPlans[m.id] ?? pricingPlans[0]?.id?.toString() ?? ""}
                             onChange={(e) => setRenewPlans((prev) => ({ ...prev, [m.id]: e.target.value }))}
                             aria-label={`Formule de renouvellement pour ${m.name}`}
-                            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                            className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none sm:flex-none"
                           >
                             {pricingPlans.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -1326,11 +1391,13 @@ export default function AdminDashboardClient({
                           >
                             Renouveler
                           </button>
+                          </div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
+                <Pagination {...pageMembres} />
               </div>
             </div>
           )}
@@ -1339,7 +1406,8 @@ export default function AdminDashboardClient({
           {/* ONGLET 3 : ÉQUIPE (COACHS & RÉCEPTIONNISTES)                    */}
           {/* =============================================================== */}
           {activeTab === "staff" && (
-            <div className="space-y-8">
+            <div className="space-y-6 sm:space-y-8">
+              <Repliable label="Ajouter un membre du personnel">
               <form
                 onSubmit={handleAddStaff}
                 className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6"
@@ -1399,12 +1467,13 @@ export default function AdminDashboardClient({
                   + Créer le compte {staffRole === "COACH" ? "Coach" : "Réceptionniste"}
                 </button>
               </form>
+              </Repliable>
 
               <div className="grid gap-6 lg:grid-cols-2">
                 {/* Liste Coachs */}
                 <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6 space-y-3">
                   <h3 className="text-lg font-bold text-amber-400">Coachs ({coaches.length})</h3>
-                  {coaches.map((c) => (
+                  {pageCoachs.elements.map((c) => (
                     <div
                       key={c.id}
                       className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3"
@@ -1426,6 +1495,7 @@ export default function AdminDashboardClient({
                       </div>
                     </div>
                   ))}
+                  <Pagination {...pageCoachs} />
                 </section>
 
                 {/* Liste Réceptionnistes */}
@@ -1436,7 +1506,7 @@ export default function AdminDashboardClient({
                   {receptionists.length === 0 ? (
                     <p className="text-sm text-zinc-500">Aucun compte réceptionniste créé.</p>
                   ) : (
-                    receptionists.map((r) => (
+                    pageAccueil.elements.map((r) => (
                       <div
                         key={r.id}
                         className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3"
@@ -1459,6 +1529,7 @@ export default function AdminDashboardClient({
                       </div>
                     ))
                   )}
+                  <Pagination {...pageAccueil} />
                 </section>
               </div>
             </div>
@@ -1894,5 +1965,4 @@ export default function AdminDashboardClient({
       </div>
     </div>
   );
-
 }

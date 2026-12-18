@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import Logo from "@/components/Logo";
 import LogoutButton from "@/components/LogoutButton";
+import Pagination, { usePagination } from "@/components/Pagination";
+import ChoixJour, { useJourChoisi } from "@/components/ChoixJour";
 import { getRealTimeSessionStatus } from "@/lib/schedule";
 import { groupByDay } from "@/lib/planning";
 
@@ -161,9 +163,12 @@ export default function MemberDashboardClient({
         ["CONFIRMED", "WAITLIST", "PRESENT"].includes(r.status)
     )
     .sort((a, b) => (a.sessionDate ?? "").localeCompare(b.sessionDate ?? ""));
-  const pastReservations = reservations
-    .filter((r) => !upcomingReservations.includes(r))
-    .slice(0, 10);
+  const pastReservations = reservations.filter((r) => !upcomingReservations.includes(r));
+
+  // Pagination (listes qui s'allongent avec le temps)
+  const pageHistorique = usePagination(pastReservations, 5);
+  const pageTransactions = usePagination(transactions, 5);
+  const pageBilans = usePagination(bilans, 5);
 
   const isFairPlayBlocked = member.fairPlayBlockedUntil
     ? new Date(member.fairPlayBlockedUntil) > now
@@ -404,40 +409,72 @@ export default function MemberDashboardClient({
     }
   };
 
+  // Planning sur téléphone : un jour à la fois (aujourd'hui par défaut)
+  const groupesPlanning = groupByDay(sessions);
+  const { jourVisible, setJour } = useJourChoisi(groupesPlanning);
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col lg:flex-row">
       {/* ================================================================= */}
       {/* SIDEBAR LATÉRALE MODERNE (GAUCHE)                                 */}
       {/* ================================================================= */}
-      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-5">
-        <div className="space-y-8">
+      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:backdrop-blur-md lg:p-5">
+        <div className="space-y-3 lg:space-y-8">
           <div className="flex items-center justify-between lg:justify-start gap-3 px-1">
-            <Logo />
-            <span className="lg:hidden rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-400">
-              {member.matricule || "Membre"}
-            </span>
+            <span className="lg:hidden"><Logo size="sm" /></span>
+            <span className="hidden lg:inline-flex"><Logo /></span>
+            {/* Téléphone : badge, avatar (Mon compte) et déconnexion dans la même barre */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="max-w-[7rem] truncate whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
+                {member.matricule || "Membre"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("account");
+                  setFeedback(null);
+                }}
+                aria-label="Mon compte"
+                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400 bg-zinc-800"
+              >
+                {avatarPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarPreview}
+                    alt={member.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="text-sm font-extrabold text-amber-400">
+                    {member.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
+              <LogoutButton compact />
+            </div>
           </div>
 
-          <nav className="flex flex-row lg:flex-col gap-2">
+          <nav className="grid grid-cols-2 gap-2 lg:flex lg:flex-col">
             <button
               onClick={() => {
                 setActiveTab("planning");
                 setFeedback(null);
               }}
-              className={`flex-1 lg:flex-none flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "planning"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                 />
               </svg>
-              <span>Planning &amp; Réservations</span>
+              <span className="lg:hidden">Planning</span>
+              <span className="hidden lg:inline">Planning &amp; Réservations</span>
             </button>
 
             <button
@@ -445,20 +482,21 @@ export default function MemberDashboardClient({
                 setActiveTab("account");
                 setFeedback(null);
               }}
-              className={`flex-1 lg:flex-none flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "account"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                 />
               </svg>
-              <span>Mon Compte</span>
+              <span className="lg:hidden">Mon compte</span>
+              <span className="hidden lg:inline">Mon Compte</span>
             </button>
           </nav>
         </div>
@@ -478,10 +516,10 @@ export default function MemberDashboardClient({
       {/* ZONE PRINCIPALE (HEADER EN HAUT + CONTENU)                        */}
       {/* ================================================================= */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+        <header className="hidden border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5 lg:sticky lg:top-0 lg:z-30 lg:block">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-amber-400">
                 Espace Adhérent · {member.matricule || "Membre"}
               </span>
               <h1 className="text-base sm:text-lg font-bold text-white">
@@ -489,10 +527,10 @@ export default function MemberDashboardClient({
               </h1>
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <Link
                 href="/"
-                className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
+                className="hidden sm:inline-block rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
               >
                 Vitrine du Club
               </Link>
@@ -504,7 +542,7 @@ export default function MemberDashboardClient({
                   setFeedback(null);
                 }}
                 title="Accéder à Mon Compte"
-                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 py-1 pl-1.5 pr-3.5 hover:border-amber-400/60 transition"
+                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 p-1 sm:py-1 sm:pl-1.5 sm:pr-3.5 hover:border-amber-400/60 transition"
               >
                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-amber-400 bg-zinc-800 flex items-center justify-center">
                   {avatarPreview ? (
@@ -530,14 +568,11 @@ export default function MemberDashboardClient({
                 </div>
               </button>
 
-              <div className="lg:hidden">
-                <LogoutButton />
-              </div>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 space-y-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-8">
           {alertMessages.length > 0 && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-amber-300">
               <p className="text-sm font-bold uppercase tracking-wider">
@@ -690,7 +725,7 @@ export default function MemberDashboardClient({
               </section>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Mes Informations Personnelles</h3>
                   <p className="mt-1 text-xs text-zinc-400">
                     Cliquez sur l&apos;icône caméra sur votre photo pour la modifier ou la supprimer.
@@ -743,7 +778,7 @@ export default function MemberDashboardClient({
                   </form>
                 </section>
 
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Sécurité · Changer mon Mot de Passe</h3>
                   <p className="mt-1 text-xs text-zinc-400">
                     Personnalisez votre mot de passe initial attribué lors de votre inscription au guichet.
@@ -800,13 +835,14 @@ export default function MemberDashboardClient({
                 </section>
               </div>
 
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h3 className="text-lg font-bold text-amber-400">Historique de mes Paiements</h3>
                 {transactions.length === 0 ? (
                   <p className="mt-3 text-sm text-zinc-500">Aucune transaction enregistrée.</p>
                 ) : (
+                  <>
                   <div className="mt-4 space-y-2">
-                    {transactions.map((t) => (
+                    {pageTransactions.elements.map((t) => (
                       <div
                         key={t.id}
                         className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm"
@@ -828,6 +864,8 @@ export default function MemberDashboardClient({
                       </div>
                     ))}
                   </div>
+                  <Pagination {...pageTransactions} />
+                  </>
                 )}
               </section>
             </div>
@@ -853,18 +891,21 @@ export default function MemberDashboardClient({
                 </div>
               )}
 
-              {/* KPIs */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+              {/* KPIs — téléphone : 3 petits chiffres sur une ligne (le matricule est déjà dans la barre du haut) */}
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                <div className="hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5 sm:block">
                   <p className="text-xs uppercase tracking-wider text-zinc-400">Matricule</p>
                   <p className="mt-1 text-xl font-bold text-amber-400">
                     {member.matricule || "Non attribué"}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-                  <p className="text-xs uppercase tracking-wider text-zinc-400">Validité Adhésion</p>
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+                  <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                    <span className="sm:hidden">Abonnement</span>
+                    <span className="hidden sm:inline">Validité Adhésion</span>
+                  </p>
                   <p
-                    className={`mt-1 text-lg font-bold ${
+                    className={`mt-1 text-xs font-bold leading-tight sm:text-lg ${
                       isSubscriptionActive ? "text-emerald-400" : "text-red-400"
                     }`}
                   >
@@ -875,26 +916,32 @@ export default function MemberDashboardClient({
                       : "Aucun abonnement"}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-                  <p className="text-xs uppercase tracking-wider text-zinc-400">Mes Séances Actives</p>
-                  <p className="mt-1 text-xl font-bold text-white">
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+                  <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                    <span className="sm:hidden">Séances</span>
+                    <span className="hidden sm:inline">Mes Séances Actives</span>
+                  </p>
+                  <p className="mt-1 text-base font-bold text-white sm:text-xl">
                     {
                       upcomingReservations.filter((r) => r.status === "CONFIRMED" || r.status === "WAITLIST")
                         .length
                     }
                   </p>
                 </div>
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-                  <p className="text-xs uppercase tracking-wider text-zinc-400">Score Fair-Play</p>
-                  <p className="mt-1 text-xl font-bold text-white">
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2.5 sm:rounded-2xl sm:p-5">
+                  <p className="text-[10px] uppercase leading-tight tracking-wider text-zinc-400 sm:text-xs">
+                    <span className="sm:hidden">Fair-Play</span>
+                    <span className="hidden sm:inline">Score Fair-Play</span>
+                  </p>
+                  <p className="mt-1 text-base font-bold text-white sm:text-xl">
                     {member.absencesCount} / 3{" "}
-                    <span className="text-xs font-normal text-zinc-400">absences</span>
+                    <span className="hidden text-xs font-normal text-zinc-400 sm:inline">absences</span>
                   </p>
                 </div>
               </div>
 
               {/* Mes Réservations & Pass QR (séances datées) */}
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">Mes Réservations &amp; Pass QR d&apos;Accès</h2>
                 <p className="mt-1 text-sm text-zinc-400">
                   Présentez votre Pass QR Code (ou votre QR Code Membre) au coach à l&apos;entrée de la salle.
@@ -990,10 +1037,10 @@ export default function MemberDashboardClient({
                 {pastReservations.length > 0 && (
                   <details className="mt-5 border-t border-zinc-800 pt-4">
                     <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                      Historique ({pastReservations.length} dernières séances)
+                      Historique ({pastReservations.length} séances)
                     </summary>
                     <div className="mt-3 space-y-2">
-                      {pastReservations.map((res) => (
+                      {pageHistorique.elements.map((res) => (
                         <div
                           key={res.id}
                           className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs"
@@ -1024,12 +1071,13 @@ export default function MemberDashboardClient({
                         </div>
                       ))}
                     </div>
+                    <Pagination {...pageHistorique} />
                   </details>
                 )}
               </section>
 
               {/* Planning des Cours Collectifs : chaque carte vise la prochaine séance réservable */}
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">Cours Collectifs Disponibles</h2>
                 <p className="mt-1 text-sm text-zinc-400">
                   Heure de Tunis. Dès qu&apos;un cours commence, la réservation passe automatiquement à la
@@ -1039,10 +1087,17 @@ export default function MemberDashboardClient({
                 {sessions.length === 0 ? (
                   <p className="mt-4 text-sm text-zinc-500">Aucun cours collectif planifié pour le moment.</p>
                 ) : (
-                  <div className="mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <>
+                  <ChoixJour groupes={groupesPlanning} jourVisible={jourVisible} setJour={setJour} />
+                  <div className="mt-3 grid sm:mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {/* Planning par jour : une colonne par jour (côte à côte), cours empilés par heure */}
-                    {groupByDay(sessions).map((group) => (
-                      <div key={group.day} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3">
+                    {groupesPlanning.map((group) => (
+                      <div
+                        key={group.day}
+                        className={`rounded-2xl border border-zinc-800 bg-zinc-950/40 p-3 ${
+                          group.day === jourVisible ? "" : "hidden sm:block"
+                        }`}
+                      >
                         <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-amber-400">
                           {group.label}
                           <span className="text-xs font-semibold normal-case tracking-normal text-zinc-500">
@@ -1155,12 +1210,13 @@ export default function MemberDashboardClient({
                       </div>
                     ))}
                   </div>
+                  </>
                 )}
               </section>
 
               {/* Plateau Musculation & Bilan d'Orientation */}
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-amber-400">Plateau Musculation · Coachs en Salle</h2>
                   <p className="mt-1 text-sm text-zinc-400">
                     Consultez en direct les coachs présents sur le plateau musculation &amp; cardio.
@@ -1208,7 +1264,7 @@ export default function MemberDashboardClient({
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-amber-400">Bilan d&apos;Orientation Initial</h2>
                   <p className="mt-1 text-sm text-zinc-400">
                     Réservez un créneau individuel avec un coach pour définir votre programme sur le plateau.
@@ -1267,7 +1323,7 @@ export default function MemberDashboardClient({
                       <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                         Mes demandes de bilan
                       </p>
-                      {bilans.map((b) => (
+                      {pageBilans.elements.map((b) => (
                         <div
                           key={b.id}
                           className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs"
@@ -1303,6 +1359,7 @@ export default function MemberDashboardClient({
                           </span>
                         </div>
                       ))}
+                      <Pagination {...pageBilans} />
                     </div>
                   )}
                 </div>

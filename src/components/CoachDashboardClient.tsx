@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Html5Qrcode } from "html5-qrcode";
 import Logo from "@/components/Logo";
 import LogoutButton from "@/components/LogoutButton";
+import Pagination, { usePagination } from "@/components/Pagination";
 import { getRealTimeSessionStatus } from "@/lib/schedule";
 
 interface CoachProfile {
@@ -107,6 +108,10 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
   const [markingId, setMarkingId] = useState<number | null>(null); // réservation en cours de pointage
 
   const activeSession = sessions.find((s) => s.id === selectedSessionId) || null;
+
+  // Pagination : appel (10 inscrits par page, page 1 quand on change de cours) et bilans (5 par page)
+  const pageAppel = usePagination(activeSession?.reservations ?? [], 10, String(selectedSessionId));
+  const pageBilans = usePagination(bilans, 5);
 
   useEffect(() => {
     return () => {
@@ -393,35 +398,59 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col lg:flex-row">
       {/* SIDEBAR LATÉRALE MODERNE */}
-      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-5">
-        <div className="space-y-8">
+      <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 flex flex-col justify-between p-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:backdrop-blur-md lg:p-5">
+        <div className="space-y-3 lg:space-y-8">
           <div className="flex items-center justify-between lg:justify-start gap-3 px-1">
-            <Logo />
-            <span className="lg:hidden rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-400">
-              Coach
-            </span>
+            <span className="lg:hidden"><Logo size="sm" /></span>
+            <span className="hidden lg:inline-flex"><Logo /></span>
+            {/* Téléphone : badge, avatar (Mon compte) et déconnexion dans la même barre */}
+            <div className="flex items-center gap-2 lg:hidden">
+              <span className="max-w-[7rem] truncate whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
+                Coach
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("account");
+                  setFeedback(null);
+                }}
+                aria-label="Mon compte"
+                className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400 bg-zinc-800"
+              >
+                {avatarPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatarPreview} alt={coach.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-sm font-extrabold text-amber-400">
+                    {coach.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
+              <LogoutButton compact />
+            </div>
           </div>
 
-          <nav className="flex flex-row lg:flex-col gap-2 overflow-x-auto">
+          <nav className="grid grid-cols-3 gap-2 lg:flex lg:flex-col">
             <button
               onClick={() => {
                 setActiveTab("attendance");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "attendance"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"
                 />
               </svg>
-              <span>Émargement &amp; Cours</span>
+              <span className="lg:hidden">Cours</span>
+              <span className="hidden lg:inline">Émargement &amp; Cours</span>
             </button>
 
             <button
@@ -429,20 +458,21 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 setActiveTab("floor");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "floor"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
                 />
               </svg>
-              <span>Plateau &amp; Bilans</span>
+              <span className="lg:hidden">Plateau</span>
+              <span className="hidden lg:inline">Plateau &amp; Bilans</span>
             </button>
 
             <button
@@ -450,20 +480,21 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 setActiveTab("account");
                 setFeedback(null);
               }}
-              className={`shrink-0 flex items-center gap-3.5 rounded-xl px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-center text-xs leading-tight font-semibold lg:rounded-xl transition-all duration-200 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left lg:text-sm ${
                 activeTab === "account"
                   ? "bg-amber-400 text-black shadow-lg shadow-amber-400/15"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white lg:bg-transparent lg:text-zinc-400"
               }`}
             >
-              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="hidden h-5 w-5 shrink-0 lg:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                 />
               </svg>
-              <span>Mon Compte</span>
+              <span className="lg:hidden">Compte</span>
+              <span className="hidden lg:inline">Mon Compte</span>
             </button>
           </nav>
         </div>
@@ -481,10 +512,10 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
 
       {/* ZONE PRINCIPALE */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
+        <header className="hidden border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md px-6 py-3.5 lg:sticky lg:top-0 lg:z-30 lg:block">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-amber-400">
                 Espace Coach Terrain
               </span>
               <h1 className="text-base sm:text-lg font-bold text-white">
@@ -496,10 +527,10 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
               </h1>
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <Link
                 href="/"
-                className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
+                className="hidden sm:inline-block rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"
               >
                 Vitrine du Club
               </Link>
@@ -511,7 +542,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                   setFeedback(null);
                 }}
                 title="Mon Compte Coach"
-                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 py-1 pl-1.5 pr-3.5 hover:border-amber-400/60 transition"
+                className="group flex items-center gap-3 rounded-full border border-zinc-800 bg-zinc-900/80 p-1 sm:py-1 sm:pl-1.5 sm:pr-3.5 hover:border-amber-400/60 transition"
               >
                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-amber-400 bg-zinc-800 flex items-center justify-center">
                   {avatarPreview ? (
@@ -537,14 +568,11 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 </div>
               </button>
 
-              <div className="lg:hidden">
-                <LogoutButton />
-              </div>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 space-y-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-5 sm:space-y-8 sm:px-6 sm:py-8">
           {feedback && (
             <div
               className={`rounded-xl border px-5 py-3.5 text-sm font-medium ${
@@ -565,7 +593,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
             <>
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {/* Scanner QR Code */}
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h2 className="text-lg font-bold text-amber-400">Émargement Sans Contact · Scanner QR</h2>
                   <p className="mt-1 text-sm text-zinc-400">
                     Scannez le Pass Séance ou la Carte Membre QR de l&apos;adhérent pour valider sa présence.
@@ -643,7 +671,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 </div>
 
                 {/* Registre d'émargement en direct */}
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 flex flex-col justify-between">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-lg font-bold text-amber-400">Registre d&apos;Émargement en Direct</h2>
@@ -672,14 +700,15 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                     ) : activeSession.reservations.length === 0 ? (
                       <p className="mt-4 text-sm text-zinc-500">Aucun adhérent inscrit sur cette séance.</p>
                     ) : (
-                      <div className="mt-4 space-y-2 max-h-72 overflow-y-auto pr-1">
-                        {activeSession.reservations.map((r) => (
+                      <>
+                      <div className="mt-4 space-y-2">
+                        {pageAppel.elements.map((r) => (
                           <div
                             key={r.id}
-                            className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/80 px-4 py-2.5"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2.5 sm:px-4"
                           >
-                            <div>
-                              <p className="text-sm font-semibold text-white">{r.user.name}</p>
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words text-sm font-semibold text-white">{r.user.name}</p>
                               <p className="text-xs font-mono text-zinc-400">
                                 {r.user.matricule || `ID #${r.user.id}`}
                               </p>
@@ -716,7 +745,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                                       onClick={() => handleMark(r.id, "PRESENT")}
                                       disabled={markingId === r.id || r.status === "PRESENT"}
                                       title="Marquer présent"
-                                      className="h-8 w-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-300 hover:bg-emerald-500/25 transition disabled:opacity-30"
+                                      className="h-11 w-11 sm:h-8 sm:w-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-300 hover:bg-emerald-500/25 transition disabled:opacity-30"
                                     >
                                       P
                                     </button>
@@ -724,7 +753,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                                       onClick={() => handleMark(r.id, "ABSENT")}
                                       disabled={markingId === r.id || r.status === "ABSENT"}
                                       title="Marquer absent"
-                                      className="h-8 w-8 rounded-lg border border-red-500/40 bg-red-500/10 text-xs font-black text-red-300 hover:bg-red-500/25 transition disabled:opacity-30"
+                                      className="h-11 w-11 sm:h-8 sm:w-8 rounded-lg border border-red-500/40 bg-red-500/10 text-xs font-black text-red-300 hover:bg-red-500/25 transition disabled:opacity-30"
                                     >
                                       A
                                     </button>
@@ -734,6 +763,8 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                           </div>
                         ))}
                       </div>
+                      <Pagination {...pageAppel} />
+                      </>
                     )}
                   </div>
 
@@ -754,7 +785,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
               </section>
 
               {/* Mes Cours Collectifs & Règle des 24h (Temps réel, sans date fixe) */}
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">
                   Mes Cours Collectifs · Règle d&apos;Annulation 24h
                 </h2>
@@ -766,7 +797,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 {sessions.length === 0 ? (
                   <p className="mt-4 text-sm text-zinc-500">Aucun cours planifié.</p>
                 ) : (
-                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  <div className="mt-4 grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {sessions.map((s) => {
                       const sched = getRealTimeSessionStatus(s.dayOfWeek, s.startTime, s.endTime);
                       const hoursUntilStart =
@@ -777,7 +808,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                       return (
                         <div
                           key={s.id}
-                          className={`flex flex-col justify-between rounded-xl border p-4 gap-4 ${
+                          className={`flex flex-col justify-between gap-3 rounded-xl border p-3 sm:gap-4 sm:p-4 ${
                             sched.isOngoing && s.status === "SCHEDULED"
                               ? "border-emerald-500/50 bg-emerald-950/15"
                               : "border-zinc-800 bg-zinc-950/80"
@@ -808,8 +839,10 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                               </span>
                             </div>
 
-                            <h3 className="mt-1 text-base font-bold text-white">{s.title}</h3>
-                            <p className="mt-0.5 text-xs font-semibold text-zinc-300">{sched.timeRange}</p>
+                            <h3 className="mt-1 flex items-baseline justify-between gap-2 text-base font-bold text-white sm:block">
+                              {s.title}
+                              <span className="block text-xs font-semibold text-zinc-300 sm:mt-0.5">{sched.timeRange}</span>
+                            </h3>
                           </div>
 
                           {s.status === "SCHEDULED" && (
@@ -900,7 +933,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 )}
               </section>
 
-              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                 <h2 className="text-lg font-bold text-amber-400">Rendez-vous Bilans d&apos;Orientation</h2>
                 <p className="mt-1 text-sm text-zinc-400">
                   Gérez les demandes de bilans initiaux réservées par les adhérents sur le plateau.
@@ -909,8 +942,9 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                 {bilans.length === 0 ? (
                   <p className="mt-4 text-sm text-zinc-500">Aucun rendez-vous demandé pour le moment.</p>
                 ) : (
+                  <>
                   <div className="mt-4 space-y-3">
-                    {bilans.map((b) => (
+                    {pageBilans.elements.map((b) => (
                       <div
                         key={b.id}
                         className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4"
@@ -970,6 +1004,8 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                       </div>
                     ))}
                   </div>
+                  <Pagination {...pageBilans} />
+                  </>
                 )}
               </section>
             </div>
@@ -1050,7 +1086,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
               </section>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Mes Informations</h3>
                   <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
                     <div>
@@ -1099,7 +1135,7 @@ export default function CoachDashboardClient({ coach, sessions, bilans }: Props)
                   </form>
                 </section>
 
-                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
                   <h3 className="text-lg font-bold text-amber-400">Changer mon Mot de Passe</h3>
                   <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
                     <div>
