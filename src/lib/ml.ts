@@ -44,9 +44,11 @@ export type ResultatPredictions =
 
 /**
  * Récupère les prédictions de fidélité.
- * - Si ML_API_URL est défini dans .env (ex. http://127.0.0.1:5000) :
+ * - Si ML_API_URL est défini (.env en local, variables Vercel en ligne) :
  *   on calcule les features des VRAIS adhérents actifs (base Prisma), on les envoie
  *   à l'API Flask (POST /predict) et on renvoie sa réponse JSON.
+ *   ML_API_KEY (optionnelle) est envoyée dans l'en-tête X-API-Key : l'API en ligne
+ *   refuse les requêtes qui ne l'ont pas.
  * - Sinon : fichier de démonstration (src/data/predictions-demo.json).
  */
 export async function getPredictionsFidelite(): Promise<ResultatPredictions> {
@@ -57,10 +59,14 @@ export async function getPredictionsFidelite(): Promise<ResultatPredictions> {
   try {
     const res = await fetch(`${url.replace(/\/$/, "")}/predict`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(process.env.ML_API_KEY ? { "X-API-Key": process.env.ML_API_KEY } : {}),
+      },
       body: JSON.stringify({ adherents }),
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000), // l'API ne répond pas en 10 s → message d'erreur
+      // 60 s : l'offre gratuite de Render met l'API en veille ; le réveil prend ~50 s
+      signal: AbortSignal.timeout(60_000),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -68,9 +74,12 @@ export async function getPredictionsFidelite(): Promise<ResultatPredictions> {
     }
     return { ok: true, predictions: data as PredictionsFidelite };
   } catch {
+    const enLocal = /127\.0\.0\.1|localhost/.test(url);
     return {
       ok: false,
-      erreur: `L'API de prédiction (Flask) ne répond pas sur ${url}. Lancez-la avec : python ml/app.py`,
+      erreur: enLocal
+        ? `L'API de prédiction (Flask) ne répond pas sur ${url}. Lancez-la avec : python ml/app.py`
+        : "L'API de prédiction est en train de se réveiller (hébergement gratuit). Rechargez la page dans une minute.",
     };
   }
-} 
+}

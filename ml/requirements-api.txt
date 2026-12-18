@@ -1,0 +1,8 @@
+# Bibliothèques de l'API en ligne (Render) : uniquement ce qu'il faut pour PRÉDIRE.
+# Mêmes versions que sur le PC qui a entraîné le modèle → le fichier .pkl s'ouvre sans souci.
+flask==3.1.3
+gunicorn
+joblib==1.6.0
+numpy==2.4.4
+pandas==3.0.2
+scikit-learn==1.9.1

@@ -12,12 +12,20 @@ Cette API charge le modèle final et répond en JSON :
 
 Entrées : ml/modeles/modele_final.pkl + modele_final.json (étape 5)
 
-Lancer (depuis la racine du projet) :
+Lancer en local (depuis la racine du projet) :
     python -m pip install flask
     python ml/app.py            → http://127.0.0.1:5000
+
+En ligne (Render) :
+    Build  : pip install -r requirements-api.txt
+    Start  : gunicorn app:app
+    Variable d'environnement ML_API_KEY = clé secrète partagée avec le site (Vercel).
+    Si ML_API_KEY est définie, /predict refuse toute requête sans le bon en-tête X-API-Key.
 """
 
+import hmac
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,6 +41,7 @@ FORMULES = [f.removeprefix("formule_") for f in FEATURES if f.startswith("formul
 FEATURES_NUMERIQUES = [f for f in FEATURES if not f.startswith("formule_")]
 INDEX_PARTI = list(modele.classes_).index(0)                   # classe « parti » (renouvele = 0)
 TUNIS = timezone(timedelta(hours=1))
+CLE_API = os.environ.get("ML_API_KEY", "")                     # vide en local → pas de contrôle
 
 app = Flask(__name__)
 
@@ -127,6 +136,10 @@ def health():
 
 @app.post("/predict")
 def predict():
+    # Sécurité : seul le site (qui connaît la clé) peut demander des prédictions
+    if CLE_API and not hmac.compare_digest(request.headers.get("X-API-Key", ""), CLE_API):
+        return jsonify({"erreur": "Clé API manquante ou invalide."}), 401
+
     corps = request.get_json(silent=True) or {}
     adherents = corps.get("adherents")
     erreur = verifier(adherents)
