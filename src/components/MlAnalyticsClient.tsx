@@ -14,14 +14,6 @@ const NIVEAUX: Record<NiveauRisque, { label: string; badge: string; barre: strin
   faible: { label: "Fidèle", badge: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30", barre: "bg-emerald-500" },
 };
 
-const SCORES: { cle: string; label: string; aide: string }[] = [
-  { cle: "Accuracy", label: "Accuracy", aide: "bonnes réponses en tout" },
-  { cle: "Précision", label: "Précision", aide: "alertes « départ » justes" },
-  { cle: "Rappel", label: "Rappel", aide: "départs réels repérés" },
-  { cle: "F1", label: "F1", aide: "équilibre précision / rappel" },
-  { cle: "AUC", label: "AUC", aide: "qualité du classement (1 = parfait)" },
-];
-
 /** Nombre de jours entre aujourd'hui (Tunis) et la date de fin d'abonnement. */
 function joursRestants(fin: string, aujourdHui: string): number {
   return Math.round((Date.parse(fin) - Date.parse(aujourdHui)) / 86_400_000);
@@ -47,15 +39,6 @@ function largeur(x: number): string {
   return `${Math.min(100, Math.max(0, x * 100)).toFixed(1)}%`;
 }
 
-/** Nombre au format français : 0,865 / +0,88 */
-function nombre(x: number, decimales: number, signe = false): string {
-  const texte = x.toLocaleString("fr-FR", {
-    minimumFractionDigits: decimales,
-    maximumFractionDigits: decimales,
-  });
-  return signe && x > 0 ? `+${texte}` : texte;
-}
-
 export default function MlAnalyticsClient({
   resultat,
   aujourdHui,
@@ -72,8 +55,8 @@ export default function MlAnalyticsClient({
           </Link>
           <h1 className="mt-1 text-xl font-extrabold sm:text-2xl">Prédiction de fidélité</h1>
           <p className="text-xs text-zinc-400">
-            Qui risque de ne pas renouveler son abonnement ?
-            {resultat.ok && ` Modèle : ${resultat.predictions.modele.nom}`}
+            Qui risque de ne pas renouveler son abonnement ? Analyse automatique des habitudes
+            des adhérents (présences, réservations, paiements).
           </p>
         </div>
       </header>
@@ -97,7 +80,7 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
   const [tri, setTri] = useState<Tri>("risque");
   const [recherche, setRecherche] = useState("");
 
-  const { adherents, facteurs, modele } = predictions;
+  const { adherents, facteurs } = predictions;
 
   const compte = useMemo(() => {
     const c: Record<Filtre, number> = { tous: adherents.length, eleve: 0, moyen: 0, faible: 0 };
@@ -218,60 +201,35 @@ function Tableau({ predictions, aujourdHui }: { predictions: PredictionsFidelite
           )}
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* --- Facteurs --- */}
-          <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
-            <div>
-              <h2 className="text-lg font-bold text-amber-400">Ce qui influence la fidélité</h2>
-              <p className="text-xs text-zinc-400">
-                Poids appris par le modèle. <span className="text-sky-400">Bleu</span> : aide à
-                renouveler. <span className="text-orange-400">Orange</span> : pousse au départ.
-              </p>
-            </div>
-            <ul className="space-y-2.5">
-              {facteursAffiches.map((f) => (
-                <li key={f.feature}>
-                  <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="text-zinc-200">{f.libelle}</span>
-                    <span className="tabular-nums text-zinc-400">{nombre(f.poids, 2, true)}</span>
-                  </div>
-                  <div className="mt-1 h-2 rounded-full bg-zinc-800">
-                    <div
-                      className={`h-2 rounded-full ${f.poids > 0 ? "bg-sky-500" : "bg-orange-500"}`}
-                      style={{ width: largeur(Math.abs(f.poids) / poidsMax) }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* --- Le modèle --- */}
-          <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
-            <div>
-              <h2 className="text-lg font-bold text-amber-400">Le modèle</h2>
-              <p className="text-xs text-zinc-400">
-                {modele.nom} · entraîné le {formatDate(modele.date_entrainement)} · alerte
-                « départ » à partir de {pourcent(modele.seuil)} de risque
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {SCORES.map((s) => (
-                <div key={s.cle} className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3">
-                  <p className="text-[11px] uppercase tracking-wider text-zinc-400">{s.label}</p>
-                  <p className="text-xl font-extrabold tabular-nums">
-                    {nombre(modele.scores[s.cle] ?? 0, 3)}
-                  </p>
-                  <p className="text-[11px] leading-tight text-zinc-500">{s.aide}</p>
-                </div>
-              ))}
-            </div>
-            <p className="hidden text-[11px] text-zinc-500 sm:block">
-              Scores mesurés sur des adhérents jamais vus pendant l&apos;entraînement. Mise à jour :{" "}
-              {new Date(predictions.genere_le).toLocaleString("fr-FR", { timeZone: "Africa/Tunis" })}.
+        {/* --- Facteurs --- */}
+        <section className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-6">
+          <div>
+            <h2 className="text-lg font-bold text-amber-400">Ce qui influence la fidélité</h2>
+            <p className="text-xs text-zinc-400">
+              Les habitudes qui comptent le plus, de la plus importante à la moins importante.{" "}
+              <span className="text-sky-400">Bleu</span> : aide l&apos;adhérent à rester.{" "}
+              <span className="text-orange-400">Orange</span> : le pousse à partir.
             </p>
-          </section>
-        </div>
+          </div>
+          <ul className="space-y-2.5">
+            {facteursAffiches.map((f) => (
+              <li key={f.feature}>
+                <div className="flex items-baseline justify-between gap-3 text-xs">
+                  <span className="text-zinc-200">{f.libelle}</span>
+                  <span className={`whitespace-nowrap ${f.poids > 0 ? "text-sky-400" : "text-orange-400"}`}>
+                    {f.poids > 0 ? "aide à rester" : "pousse au départ"}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 rounded-full bg-zinc-800">
+                  <div
+                    className={`h-2 rounded-full ${f.poids > 0 ? "bg-sky-500" : "bg-orange-500"}`}
+                    style={{ width: largeur(Math.abs(f.poids) / poidsMax) }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
     </>
   );
 }
