@@ -392,8 +392,8 @@ export default function ReceptionDashboardClient({
       (m.matricule && m.matricule.toLowerCase().includes(q))
     );
   });
-  // Pagination du répertoire (10 par page, retour page 1 quand on tape une recherche)
-  const pageMembres = usePagination(filteredMembers, 10, memberFilter);
+  // Pagination du répertoire (5 par page, plus lisible sur téléphone ; retour page 1 quand on tape une recherche)
+  const pageMembres = usePagination(filteredMembers, 5, memberFilter);
 
   // Planning sur téléphone : un jour à la fois (aujourd'hui par défaut)
   const groupesPlanning = groupByDay(sessions);

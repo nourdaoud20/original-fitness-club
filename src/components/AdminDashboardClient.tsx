@@ -638,8 +638,8 @@ export default function AdminDashboardClient({
     return [m.name, m.email, m.matricule ?? "", m.phone ?? ""].some((v) => normalizeSearch(v).includes(q));
   });
 
-  // --- PAGINATION (10 par page ; retour page 1 quand la recherche ou le filtre change) ---
-  const pageMembres = usePagination(filteredMembers, 10, `${memberSearch}|${memberFilter}`);
+  // --- PAGINATION (adhérents : 5 par page, plus lisible sur téléphone ; retour page 1 quand la recherche ou le filtre change) ---
+  const pageMembres = usePagination(filteredMembers, 5, `${memberSearch}|${memberFilter}`);
   const pageCoachs = usePagination(coaches, 10);
   const pageAccueil = usePagination(receptionists, 10);
 
