@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { heureTunis, jourTunis, notifier, notifierPlusieurs } from "@/lib/notifications";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -12,10 +13,20 @@ export function sessionDurationMs(session: { startTime: Date; endTime: Date }): 
  * (statut CANCELLED : la place ne compte plus et le Pass QR devient invalide).
  */
 export async function freeReservations(sessionId: number, sessionDate: Date): Promise<number> {
+  const where = { sessionId, sessionDate, status: { in: ["CONFIRMED", "WAITLIST"] } };
+  const concernees = await prisma.reservation.findMany({ where, select: { userId: true } });
   const result = await prisma.reservation.updateMany({
-    where: { sessionId, sessionDate, status: { in: ["CONFIRMED", "WAITLIST"] } },
+    where,
     data: { status: "CANCELLED" },
   });
+
+  // Notification : chaque inscrit est prévenu que sa séance est annulée
+  const cours = await prisma.session.findUnique({ where: { id: sessionId }, select: { title: true } });
+  await notifierPlusieurs(
+    concernees.map((r) => r.userId),
+    "COURS_ANNULE",
+    `Le cours ${cours?.title ?? ""} du ${jourTunis(sessionDate)} à ${heureTunis(sessionDate)} est annulé. Ta réservation a été libérée.`
+  );
   return result.count;
 }
 
@@ -35,10 +46,20 @@ export async function restoreReservations(
   let seats = await prisma.reservation.count({
     where: { sessionId, sessionDate, status: { in: ["CONFIRMED", "PRESENT"] } },
   });
+  const cours = await prisma.session.findUnique({ where: { id: sessionId }, select: { title: true } });
+  const quand = `${jourTunis(sessionDate)} à ${heureTunis(sessionDate)}`;
   for (const r of toRestore) {
     const status = seats < capacity ? "CONFIRMED" : "WAITLIST";
     if (status === "CONFIRMED") seats++;
     await prisma.reservation.update({ where: { id: r.id }, data: { status } });
+    // Notification : la séance est finalement maintenue
+    await notifier(
+      r.userId,
+      "COURS_MODIFIE",
+      status === "CONFIRMED"
+        ? `Le cours ${cours?.title ?? ""} du ${quand} est finalement maintenu : ta réservation est rétablie.`
+        : `Le cours ${cours?.title ?? ""} du ${quand} est finalement maintenu : tu es de nouveau en file d'attente.`
+    );
   }
   return toRestore.length;
 }
@@ -65,13 +86,20 @@ export async function markAbsent(reservationId: number, userId: number): Promise
   });
 
   if (user.absencesCount >= FAIR_PLAY_LIMIT) {
+    const jusquA = new Date(Date.now() + FAIR_PLAY_BLOCK_MS);
     await prisma.user.update({
       where: { id: userId },
       data: {
         absencesCount: 0, // la sanction purge le compteur
-        fairPlayBlockedUntil: new Date(Date.now() + FAIR_PLAY_BLOCK_MS),
+        fairPlayBlockedUntil: jusquA,
       },
     });
+    // Notification : l'adhérent sait pourquoi il ne peut plus réserver, et jusqu'à quand
+    await notifier(
+      userId,
+      "FAIR_PLAY",
+      `Fair-Play : 3 absences sans scan d'affilée. Tes réservations sont suspendues jusqu'au ${jourTunis(jusquA)}.`
+    );
     return true;
   }
   return false;

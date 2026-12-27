@@ -5,6 +5,7 @@ import { getRealTimeSessionStatus } from "@/lib/schedule";
 import { createCancellationAlert, removeCancellationAlert } from "@/lib/alerts";
 import { freeReservations, restoreReservations } from "@/lib/reservations";
 import { parseBody, sessionSchema, sessionUpdateSchema } from "@/lib/validation";
+import { notifierAdherentsActifs, notifierPlaceConfirmee, notifierPlusieurs } from "@/lib/notifications";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -33,6 +34,14 @@ export async function POST(req: Request) {
       cancelledWeekKey: null,
     },
   });
+
+  // Notification : tous les adhérents actifs découvrent le nouveau cours
+  await notifierAdherentsActifs(
+    "NOUVEAU_COURS",
+    `Nouveau cours au planning : ${title} avec ${coach.name}, le ${dayOfWeek.toLowerCase()} de ${tunisHHMM(
+      newSession.startTime
+    )} à ${tunisHHMM(newSession.endTime)}. Réserve ta place !`
+  );
 
   return NextResponse.json({ session: newSession }, { status: 201 });
 }
@@ -95,11 +104,22 @@ export async function PUT(req: Request) {
 
     if (slotChanged) {
       // Les réservations à venir portaient sur l'ancien horaire → libérées
+      const aVenir = { sessionId: id, sessionDate: { gt: now }, status: { in: ["CONFIRMED", "WAITLIST"] } };
+      const concernees = await prisma.reservation.findMany({ where: aVenir, select: { userId: true } });
       const result = await prisma.reservation.updateMany({
-        where: { sessionId: id, sessionDate: { gt: now }, status: { in: ["CONFIRMED", "WAITLIST"] } },
+        where: aVenir,
         data: { status: "CANCELLED" },
       });
       freed = result.count;
+
+      // Notification : les inscrits doivent réserver à nouveau sur le nouvel horaire
+      await notifierPlusieurs(
+        concernees.map((r) => r.userId),
+        "COURS_MODIFIE",
+        `Le cours ${title} change d'horaire : désormais le ${dayOfWeek.toLowerCase()} de ${tunisHHMM(
+          startTime
+        )} à ${tunisHHMM(endTime)}. Ta réservation a été libérée : réserve à nouveau ta place.`
+      );
 
       // On remplace une éventuelle alerte d'annulation par une alerte "changement d'horaire" (7 jours)
       await removeCancellationAlert(id);
@@ -125,6 +145,7 @@ export async function PUT(req: Request) {
         });
         if (seats < capacity) {
           await prisma.reservation.update({ where: { id: r.id }, data: { status: "CONFIRMED" } });
+          await notifierPlaceConfirmee(r.id);
         }
       }
     }
@@ -209,6 +230,21 @@ export async function DELETE(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const id = Number(searchParams.get("id"));
+
+  // Notification : les inscrits aux séances à venir sont prévenus de la suppression
+  const cours = await prisma.session.findUnique({ where: { id }, select: { title: true } });
+  const aVenir = await prisma.reservation.findMany({
+    where: { sessionId: id, sessionDate: { gt: new Date() }, status: { in: ["CONFIRMED", "WAITLIST"] } },
+    select: { userId: true },
+  });
+  if (cours) {
+    await notifierPlusieurs(
+      aVenir.map((r) => r.userId),
+      "COURS_ANNULE",
+      `Le cours ${cours.title} a été retiré du planning. Tes réservations à venir pour ce cours sont annulées.`
+    );
+  }
+
   await prisma.reservation.deleteMany({ where: { sessionId: id } });
   await prisma.session.delete({ where: { id } });
 

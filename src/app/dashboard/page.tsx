@@ -7,6 +7,7 @@ import { getActiveAlertMessages } from "@/lib/alerts";
 import { closeEndedSeances } from "@/lib/reservations";
 import AutoRefresh from "@/components/AutoRefresh";
 import { getFloorStatuses } from "@/lib/floor";
+import { verifierExpirationAbonnement } from "@/lib/notifications";
 
 export const metadata = { title: "Mon Espace Adhérent" };
 
@@ -37,6 +38,14 @@ export default async function MemberDashboardPage() {
   if (user.mustChangePassword) redirect("/changer-mot-de-passe");
 
   const now = new Date();
+
+  // Rappel automatique si l'abonnement se termine dans 7 jours ou moins (envoyé une seule fois)
+  await verifierExpirationAbonnement(user);
+
+  // Notifications de l'adhérent (si la table n'existe pas encore : liste vide, la page s'affiche quand même)
+  const rawNotifications = await prisma.notification
+    .findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 30 })
+    .catch(() => []);
 
   const [activeAlerts, rawSessions, rawReservations, coaches, rawBilans, rawTransactions] =
     await Promise.all([
@@ -206,6 +215,14 @@ export default async function MemberDashboardPage() {
     date: t.date.toISOString(),
   }));
 
+  const serializedNotifications = rawNotifications.map((n) => ({
+    id: n.id,
+    type: n.type,
+    message: n.message,
+    isRead: n.isRead,
+    createdAt: n.createdAt.toISOString(),
+  }));
+
   return (
     <>
       {/* Rafraîchissement automatique : la page suit l'heure réelle sans F5 */}
@@ -218,6 +235,7 @@ export default async function MemberDashboardPage() {
         coaches={coachesWithFloor}
         bilans={serializedBilans}
         transactions={serializedTransactions}
+        notifications={serializedNotifications}
       />
     </>
   );

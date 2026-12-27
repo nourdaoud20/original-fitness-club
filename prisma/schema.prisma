@@ -30,6 +30,7 @@ model User {
   transactions         MembershipTransaction[]
   bilanAsMember        OrientationBooking[] @relation("MemberBilans")
   bilanAsCoach         OrientationBooking[] @relation("CoachBilans")
+  notifications        Notification[]
 
   createdAt            DateTime             @default(now())
 }
@@ -113,3 +114,17 @@ model OpeningHour {
   order     Int      @default(0)
   updatedAt DateTime @updatedAt
 }
+
+// Notifications envoyées automatiquement à l'adhérent (cloche de son espace)
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // NOUVEAU_COURS, COURS_ANNULE, COURS_MODIFIE, PLACE_CONFIRMEE, ABONNEMENT_EXPIRE, FAIR_PLAY
+  message   String
+  isRead    Boolean  @default(false)
+  key       String?  @unique // évite les doublons (ex : un seul rappel d'expiration par abonnement)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+} 

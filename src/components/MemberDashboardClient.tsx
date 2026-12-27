@@ -8,6 +8,7 @@ import Logo from "@/components/Logo";
 import LogoutButton from "@/components/LogoutButton";
 import Pagination, { usePagination } from "@/components/Pagination";
 import ChoixJour, { useJourChoisi } from "@/components/ChoixJour";
+import NotificationBell, { type NotificationItem } from "@/components/NotificationBell";
 import { getRealTimeSessionStatus } from "@/lib/schedule";
 import { groupByDay } from "@/lib/planning";
 
@@ -104,6 +105,7 @@ interface Props {
   coaches: CoachItem[];
   bilans: BilanItem[];
   transactions: TransactionItem[];
+  notifications: NotificationItem[]; // les 30 dernières, de la plus récente à la plus ancienne
 }
 
 export default function MemberDashboardClient({
@@ -114,6 +116,7 @@ export default function MemberDashboardClient({
   coaches,
   bilans,
   transactions,
+  notifications,
 }: Props) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -425,9 +428,10 @@ export default function MemberDashboardClient({
             <span className="hidden lg:inline-flex"><Logo /></span>
             {/* Téléphone : badge, avatar (Mon compte) et déconnexion dans la même barre */}
             <div className="flex items-center gap-2 lg:hidden">
-              <span className="max-w-[7rem] truncate whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
+              <span className="max-w-[6rem] truncate whitespace-nowrap rounded-full bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400">
                 {member.matricule || "Membre"}
               </span>
+              <NotificationBell notifications={notifications} />
               <button
                 type="button"
                 onClick={() => {
@@ -528,6 +532,7 @@ export default function MemberDashboardClient({
             </div>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+              <NotificationBell notifications={notifications} />
               <Link
                 href="/"
                 className="hidden sm:inline-block rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:border-amber-400 hover:text-amber-400 transition"

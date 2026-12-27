@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { getBookableOccurrence } from "@/lib/schedule";
 import { closeEndedSeances } from "@/lib/reservations";
+import { notifierPlaceConfirmee } from "@/lib/notifications";
 import { parseBody, reservationSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
@@ -195,6 +196,8 @@ export async function DELETE(request: Request) {
           where: { id: nextInWaitlist.id },
           data: { status: "CONFIRMED" },
         });
+        // Notification : l'adhérent sorti de la file d'attente est prévenu
+        await notifierPlaceConfirmee(nextInWaitlist.id);
       }
     }
 
